@@ -101,6 +101,17 @@ func (s *session) load(ctx context.Context) (core.Room, []core.Message, *core.St
 }
 
 func openOnServer(ctx context.Context, env *Env, root, server, key, slug string, room core.Room) error {
+	return openOnServerWith(ctx, env, root, server, key, slug, room, false)
+}
+
+// openOnServerShared opens the room on this process's own server (--share):
+// only the invitation links work for the others, not the short codes,
+// since their coop is not configured for this server.
+func openOnServerShared(ctx context.Context, env *Env, root, server, key, slug string, room core.Room) error {
+	return openOnServerWith(ctx, env, root, server, key, slug, room, true)
+}
+
+func openOnServerWith(ctx context.Context, env *Env, root, server, key, slug string, room core.Room, shared bool) error {
 	if key == "" {
 		key = os.Getenv("COOP_HOST_KEY")
 	}
@@ -131,7 +142,7 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 	if o.on {
 		o.println(o.u.OK(fmt.Sprintf("opened %s on %s as side %s", o.u.Bold(room.Topic), o.u.Dim(server), o.u.Side(id.Side))))
 		code := resp.Code
-		if code == "" { // an older server: only the link
+		if code == "" || shared { // an older server, or a shared room: only the link
 			code = resp.Invitation
 		}
 		if len(resp.More) > 0 {
@@ -140,6 +151,9 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 		o.println(o.u.Invitation(code, resp.Invitation))
 		for _, inv := range resp.More {
 			o.println(o.u.Dim("side " + inv.Side + ":"))
+			if shared {
+				inv.Code = inv.Invitation
+			}
 			o.println(o.u.Invitation(inv.Code, inv.Invitation))
 		}
 		if len(resp.More) > 0 {
@@ -150,6 +164,12 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 		return nil
 	}
 	fmt.Fprintf(env.Stdout, "opened room %q on %s as side %s\n", room.Topic, server, id.Side)
+	if shared {
+		resp.Code = ""
+		for i := range resp.More {
+			resp.More[i].Code = resp.More[i].Invitation
+		}
+	}
 	if resp.Code != "" {
 		fmt.Fprintf(env.Stdout, "invite code (single use, a secret): %s\n", resp.Code)
 	}

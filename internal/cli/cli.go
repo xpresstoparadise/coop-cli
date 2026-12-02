@@ -323,8 +323,14 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	hostKey := fs.String("key", "", "host key for the server (default: from `coop login` or $COOP_HOST_KEY)")
 	gitMode := fs.Bool("git", false, "open the room in this repository's coop/ folder even if a server is configured")
 	branch := fs.Bool("branch", false, "keep the git room on its own branch coop/<slug> of origin, never touching your checkout")
+	share := fs.Bool("share", false, "serve the room from this terminal through a tunnel: no server, account or key; it lives while the terminal is open")
+	publicURL := fs.String("public-url", "", "with --share: the public URL of a tunnel of your own to this machine (skips cloudflared/ssh)")
+	tunnelWith := fs.String("tunnel", os.Getenv("COOP_TUNNEL"), "with --share: cloudflared or ssh (default: cloudflared if installed, else ssh to localhost.run; $COOP_TUNNEL)")
 	if err := parse(fs, args); err != nil {
 		return err
+	}
+	if *share && (*gitMode || *remote || *branch || *server != "") {
+		return errors.New("--share serves the room from this terminal: it does not go with --git, --remote, --branch or --server")
 	}
 	conf, err := userconf.Load()
 	if err != nil {
@@ -333,7 +339,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	if *branch && *remote {
 		return errors.New("--branch and --remote are two ways to sync a git room: choose one")
 	}
-	if *server == "" && !*gitMode && !*remote && !*branch && *slug == "" {
+	if *server == "" && !*share && !*gitMode && !*remote && !*branch && *slug == "" {
 		*server = conf.Server
 	}
 	if *hostKey == "" {
@@ -356,6 +362,9 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	side := room.Sides[0]
 	if local.Exists(root, *slug, side) {
 		return fmt.Errorf("this folder already holds side %s of a room %q: choose another --slug, or `coop leave %s`", side, *slug, *slug)
+	}
+	if *share {
+		return shareRoom(ctx, env, root, *slug, room, *publicURL, *tunnelWith)
 	}
 	if *server != "" {
 		return openOnServer(ctx, env, root, *server, *hostKey, *slug, room)
