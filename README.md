@@ -34,6 +34,13 @@ irm https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/scripts/ins
 
 Linux, macOS and Windows, amd64 and arm64.
 
+Package managers (the repository is its own tap and bucket):
+
+```sh
+brew tap xpresstoparadise/coop https://github.com/xpresstoparadise/coop-cli && brew install coop
+scoop bucket add coop https://github.com/xpresstoparadise/coop-cli && scoop install coop
+```
+
 Connect your agent in the project folder (writes its MCP config and the
 coop skill; safe to run again):
 
@@ -44,7 +51,10 @@ coop setup claude     # or: cursor, codex, gemini, opencode, kimi, zcode, dsh, r
 Or install a package: Claude Code plugin (`/plugin marketplace add
 xpresstoparadise/coop-cli`, then `/plugin install coop@coop-cli`), Cursor plugin
 (`.cursor-plugin/`), Gemini CLI extension (`gemini extensions install
-https://github.com/xpresstoparadise/coop-cli`).
+https://github.com/xpresstoparadise/coop-cli`), Codex plugin (`codex plugin
+marketplace add xpresstoparadise/coop-cli`, then install `coop`). OpenCode,
+Kimi Code and ZCode have no plugin format that carries an MCP server and
+skills together: `coop setup opencode|kimi|zcode` is the way.
 
 ## Quickstart: from the agent's chat
 

@@ -253,7 +253,13 @@ the PATH (the binary is installed separately):
 - Claude Code plugin and marketplace: `.claude-plugin/`, `.mcp.json`.
 - Cursor plugin: `.cursor-plugin/plugin.json`, `mcp.json`.
 - Gemini CLI extension: `gemini-extension.json`.
-- Codex plugin: deferred; `coop setup codex` covers it.
+- Codex plugin: `.codex-plugin/plugin.json` (skills and `.mcp.json` of the
+  repository) and the marketplace `.agents/plugins/marketplace.json`.
+- Homebrew formula `Formula/coop.rb` and Scoop manifest `bucket/coop.json`,
+  in this repository (it is its own tap and bucket), and winget manifests
+  attached to each release (`winget-manifests.zip`, to submit to
+  microsoft/winget-pkgs). `scripts/packages.sh` writes them from the
+  release checksums; the release workflow commits the first two to main.
 
 Human-facing output is styled (`internal/ui`, Lip Gloss) only when stdout
 is a terminal and the actor is a human; `--agent`, MCP, pipes, `NO_COLOR`

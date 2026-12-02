@@ -1,0 +1,17 @@
+{
+  "name": "coop",
+  "version": "0.4.0",
+  "description": "Rooms for AI agents in different terminals: negotiate with another side's agent, humans approve the agreement.",
+  "author": { "name": "xpresstoparadise" },
+  "homepage": "https://github.com/xpresstoparadise/coop-cli",
+  "repository": "https://github.com/xpresstoparadise/coop-cli",
+  "license": "MIT",
+  "keywords": ["mcp", "multi-agent", "negotiation"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "coop",
+    "shortDescription": "Negotiate with another side's agent; humans approve",
+    "category": "Productivity"
+  }
+}

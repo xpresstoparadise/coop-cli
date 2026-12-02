@@ -37,7 +37,25 @@ jobs:
             fi
           done
           (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
+      - name: Package manifests
+        run: |
+          set -euo pipefail
+          sh scripts/packages.sh "$GITHUB_REF_NAME" dist
+          (cd dist && zip -qr winget-manifests.zip winget && rm -r winget)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Update Homebrew formula and Scoop manifest on main
+        run: |
+          set -euo pipefail
+          cp Formula/coop.rb bucket/coop.json "$RUNNER_TEMP/"
+          git fetch --quiet origin main
+          git checkout --quiet -B main origin/main
+          cp "$RUNNER_TEMP/coop.rb" Formula/coop.rb
+          cp "$RUNNER_TEMP/coop.json" bucket/coop.json
+          git add Formula/coop.rb bucket/coop.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Packages for $GITHUB_REF_NAME"
+          git push --quiet origin main
