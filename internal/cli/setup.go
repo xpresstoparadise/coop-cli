@@ -46,12 +46,11 @@ var agentTargets = []agentTarget{
 		name: "claude", about: "Claude Code",
 		files: func(cmd, _ string) []setupFile {
 			return append(skillsIn(".claude/skills"),
-				jsonSet(".mcp.json", []string{"mcpServers", "coop"}, map[string]any{
-					"command": cmd, "args": []any{"mcp"}, "timeout": 660000,
-				}),
+				jsonSet(".mcp.json", []string{"mcpServers", "coop"}, claudeServer(cmd)),
 			)
 		},
-		notes: []string{"Claude Code asks once to approve the project's .mcp.json servers; or install the plugin instead."},
+		notes: []string{"Claude Code asks once to approve the project's .mcp.json servers; or install the plugin instead.",
+			"with --channel, start it as `claude --dangerously-load-development-channels server:coop` so room events arrive by themselves (research preview; needs a claude.ai or Console login)."},
 	},
 	{
 		name: "cursor", about: "Cursor editor and Cursor CLI (agent)",
@@ -301,6 +300,17 @@ func absCommand(cmd string) string {
 	return cmd
 }
 
+// setupChannel: `coop setup claude --channel` (see channel.go).
+var setupChannel bool
+
+func claudeServer(cmd string) map[string]any {
+	args := []any{"mcp"}
+	if setupChannel {
+		args = append(args, "--channel")
+	}
+	return map[string]any{"command": cmd, "args": args, "timeout": 660000}
+}
+
 const cursorRule = `---
 description: Negotiating with another side's agent in a coop room (coop_* tools, coop/ folder, "coop room")
 alwaysApply: false
@@ -435,9 +445,12 @@ func cmdSetup(ctx context.Context, env *Env, args []string) error {
 	fs := flag.NewFlagSet("coop setup", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
 	command := fs.String("command", "coop", "how agents start coop (an absolute path if coop is not on their PATH)")
+	channel := fs.Bool("channel", false, "claude: push room events into the chat (Claude Code channels, research preview)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
+	setupChannel = *channel
+	defer func() { setupChannel = false }()
 	names := fs.Args()
 	if len(names) == 0 {
 		var b strings.Builder

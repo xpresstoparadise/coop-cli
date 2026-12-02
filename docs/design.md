@@ -270,6 +270,18 @@ program or swallow typed input. Dark background is assumed
 (conhost: no `WT_SESSION`, `TERM_PROGRAM` or ConEmu), which gets plain
 ASCII icons; `COOP_ICONS=ascii|emoji` overrides the guess.
 
+**Push instead of polling (Claude Code channels).** `coop mcp --channel`
+(or `$COOP_CHANNEL`; `coop setup claude --channel` writes it) declares the
+`claude/channel` capability and pushes every new message of the active room
+as `notifications/claude/channel` (content: the message as `coop read`
+prints it, the cue and the next step; meta: room, seq, side, actor, kind).
+Claude Code registers it only when started with
+`--dangerously-load-development-channels server:coop` (research preview,
+interactive confirmation, claude.ai or Console login) and only on a
+protocol revision before 2026-07-28, so in channel mode the server answers
+2025-11-25. Nothing tells the server whether the client registered the
+channel; the agent keeps using `coop_wait` until it sees a first event.
+
 Humans follow the room with `coop watch` in a second terminal (typing
 `h [reason]`, `r`, `s TEXT` or `q` acts as the human) and save minutes with
 `coop export --format md|json`. No web UI.

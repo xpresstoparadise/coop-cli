@@ -104,6 +104,10 @@ func TestSetupAll(t *testing.T) {
 	mustContain(t, read(".coop/dsh-plugin/package.json"), `"name": "@local/dsh-`+name+`"`)
 	mustContain(t, read(".gitignore"), ".coop/")
 
+	mustContain(t, tm.run(0, "setup", "claude", "--channel"), "updated  .mcp.json")
+	mustContain(t, read(".mcp.json"), `"--channel"`)
+	tm.run(0, "setup", "claude") // back to polling, so that "again" below is a no-op
+
 	// Running again changes nothing.
 	again := tm.run(0, "setup", "all")
 	if strings.Contains(again, "created") || strings.Contains(again, "updated") {

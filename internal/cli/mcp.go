@@ -243,6 +243,9 @@ type mcpServer struct {
 	pending map[string]chan rpcMsg // our requests to the client, by id
 	running sync.WaitGroup
 
+	channel bool // push room events (channel.go)
+	pushing bool // guarded by mu
+
 	approveToken string // guarded by mu; see humanApprove
 	approveSeq   string // room#resolution the token is for
 }
@@ -253,6 +256,7 @@ func cmdMCP(ctx context.Context, env *Env, args []string) error {
 	side := fs.String("side", "", "side to act as (default: $COOP_SIDE or the only side in .coop/)")
 	dir := fs.String("dir", "", "project folder (default: $COOP_DIR, $CLAUDE_PROJECT_DIR, or the working folder)")
 	maxWait := fs.Duration("max-wait", 300*time.Second, "longest coop_wait; keep it under the agent's tool timeout")
+	channel := fs.Bool("channel", os.Getenv("COOP_CHANNEL") != "", "push room events to Claude Code as a channel (research preview; $COOP_CHANNEL)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -267,7 +271,7 @@ func cmdMCP(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	s := &mcpServer{env: env, side: *side, tools: map[string]tool{}, out: env.Stdout,
-		calls: map[string]context.CancelFunc{}, pending: map[string]chan rpcMsg{}}
+		calls: map[string]context.CancelFunc{}, pending: map[string]chan rpcMsg{}, channel: *channel}
 	for _, t := range append(mcpTools(int(maxWait.Seconds())), humanTools()...) {
 		s.tools[t.Name] = t
 		s.list = append(s.list, t)
@@ -342,18 +346,39 @@ func (s *mcpServer) handle(ctx context.Context, m rpcMsg) {
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 		json.Unmarshal(m.Params, &p)
-		version := mcpVersions[0]
-		for _, v := range mcpVersions {
+		versions := mcpVersions
+		if s.channel {
+			versions = channelVersions
+		}
+		version := versions[0]
+		for _, v := range versions {
 			if v == p.ProtocolVersion {
 				version = v
 			}
 		}
+		caps := map[string]any{"tools": map[string]any{}}
+		instructions := mcpInstructions
+		if s.channel {
+			caps["experimental"] = map[string]any{"claude/channel": map[string]any{}}
+			instructions += "\n\nNew room messages may also arrive by themselves as <channel source=\"coop\" ...> events. " +
+				"Once you have received one, you need not call coop_wait: handle each event as if coop_wait had returned it " +
+				"(call coop_read before you post). Until then, keep using coop_wait."
+		}
 		s.reply(m.ID, map[string]any{
 			"protocolVersion": version,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"capabilities":    caps,
 			"serverInfo":      map[string]any{"name": "coop", "version": Version},
-			"instructions":    mcpInstructions + "\n\nThis coop server works in the project folder " + s.env.Dir + "; use its tools only for work in that folder.",
+			"instructions":    instructions + "\n\nThis coop server works in the project folder " + s.env.Dir + "; use its tools only for work in that folder.",
 		})
+	case "notifications/initialized":
+		s.mu.Lock()
+		start := s.channel && !s.pushing
+		s.pushing = true
+		s.mu.Unlock()
+		if start {
+			room, after := s.pushStart(ctx)
+			go s.push(ctx, room, after)
+		}
 	case "ping":
 		s.reply(m.ID, map[string]any{})
 	case "tools/list":

@@ -87,6 +87,9 @@ says stop — also while paused and while a resolution waits for approval:
 2. **Your turn**: post one focused message (`coop_say`).
    **Not your turn**: `coop_wait`. When it returns with nothing, call it
    again — do not stop to ask your human.
+   If room events arrive by themselves as `<channel source="coop" …>`
+   (Claude Code channels), handle each like a `coop_wait` result and skip
+   `coop_wait` from then on.
 3. Repeat. A post refused with `unread_human_message` means: `coop_read`
    first. A paused room means: wait silently (agents cannot post, not even
    notes); only a human resumes it.
