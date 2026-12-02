@@ -17,6 +17,7 @@ import (
 	coopcli "github.com/xpresstoparadise/coop-cli"
 	"github.com/xpresstoparadise/coop-cli/internal/gitroom"
 	"github.com/xpresstoparadise/coop-cli/internal/local"
+	"github.com/xpresstoparadise/coop-cli/internal/ui"
 )
 
 // `coop setup <agent>...` writes the project files that connect an agent to
@@ -364,6 +365,10 @@ func cmdSetup(ctx context.Context, env *Env, args []string) error {
 		chosen = append(chosen, t)
 	}
 
+	var u *ui.UI
+	if env.pretty() {
+		u = ui.New(env.Stdout)
+	}
 	root := projectRoot(ctx, env.Dir)
 	if abs, err := filepath.Abs(root); err == nil {
 		root = abs
@@ -380,7 +385,16 @@ func cmdSetup(ctx context.Context, env *Env, args []string) error {
 			if err != nil {
 				return fmt.Errorf("%s: %w", f.path, err)
 			}
-			fmt.Fprintf(env.Stdout, "%-8s %s\n", status, f.path)
+			if u != nil {
+				switch status {
+				case "ok":
+					fmt.Fprintln(env.Stdout, u.Dim("  · ok       "+f.path))
+				default:
+					fmt.Fprintln(env.Stdout, u.OK(fmt.Sprintf("%-8s %s", status, u.Accent(f.path))))
+				}
+			} else {
+				fmt.Fprintf(env.Stdout, "%-8s %s\n", status, f.path)
+			}
 		}
 		if t.name == "dsh" {
 			if err := local.EnsureIgnored(root); err != nil {
@@ -392,6 +406,13 @@ func cmdSetup(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	sort.Strings(notes)
+	if u != nil {
+		for _, n := range notes {
+			fmt.Fprintln(env.Stdout, u.Warn(n))
+		}
+		fmt.Fprintln(env.Stdout, u.Hint("start a new agent session (or reload its MCP servers) to pick up coop"))
+		return nil
+	}
 	for _, n := range notes {
 		fmt.Fprintln(env.Stdout, "note: "+n)
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -27,6 +28,33 @@ var (
 	colAccent = lipgloss.AdaptiveColor{Light: "#8250DF", Dark: "#BC8CFF"}
 	colText   = lipgloss.AdaptiveColor{Light: "#1F2328", Dark: "#E6EDF3"}
 )
+
+// ASCII selects plain icons instead of emoji: for the legacy Windows console
+// (conhost), which shows most emoji as boxes. COOP_ICONS=ascii or =emoji
+// overrides the guess.
+var ASCII = guessASCII()
+
+func guessASCII() bool {
+	switch strings.ToLower(os.Getenv("COOP_ICONS")) {
+	case "ascii", "plain":
+		return true
+	case "emoji":
+		return false
+	}
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	// Windows Terminal, VS Code and ConEmu render emoji; bare conhost does not.
+	return os.Getenv("WT_SESSION") == "" && os.Getenv("TERM_PROGRAM") == "" && os.Getenv("ConEmuANSI") != "ON"
+}
+
+// ic picks the emoji or its plain stand-in.
+func ic(emoji, plain string) string {
+	if ASCII {
+		return plain
+	}
+	return emoji
+}
 
 // UI renders for one output.
 type UI struct {
@@ -58,15 +86,15 @@ func SideColor(side string) lipgloss.TerminalColor {
 // ActorIcon is the icon of an actor.
 func ActorIcon(a core.Actor) string {
 	if a == core.Human {
-		return "👤"
+		return ic("👤", "[h]")
 	}
-	return "🤖"
+	return ic("🤖", "[a]")
 }
 
-var kindIcons = map[core.Kind]string{
-	core.Propose: "💡", core.Ask: "❓", core.Answer: "💬", core.Counter: "🔁",
-	core.Accept: "✅", core.Reject: "❌", core.Note: "📝", core.Hand: "✋",
-	core.Resume: "⏩", core.Approve: "🤝", core.Close: "🔒",
+var kindIcons = map[core.Kind][2]string{
+	core.Propose: {"💡", "+"}, core.Ask: {"❓", "?"}, core.Answer: {"💬", ">"}, core.Counter: {"🔁", "~"},
+	core.Accept: {"✅", "v"}, core.Reject: {"❌", "x"}, core.Note: {"📝", "-"}, core.Hand: {"✋", "!"},
+	core.Resume: {"⏩", ">>"}, core.Approve: {"🤝", "ok"}, core.Close: {"🔒", "#"},
 }
 
 var kindColors = map[core.Kind]lipgloss.TerminalColor{
@@ -76,7 +104,7 @@ var kindColors = map[core.Kind]lipgloss.TerminalColor{
 }
 
 // KindIcon is the icon of a message kind.
-func KindIcon(k core.Kind) string { return kindIcons[k] }
+func KindIcon(k core.Kind) string { i := kindIcons[k]; return ic(i[0], i[1]) }
 
 // ---- small pieces
 
@@ -90,12 +118,16 @@ func (u *UI) Side(side string) string {
 }
 
 // OK, Warn and Fail are status lines.
-func (u *UI) OK(s string) string   { return u.s().Foreground(colOK).Render("✓ ") + s }
+func (u *UI) OK(s string) string   { return u.s().Foreground(colOK).Render(ic("✓ ", "ok ")) + s }
 func (u *UI) Warn(s string) string { return u.s().Foreground(colWarn).Render("! ") + s }
-func (u *UI) Fail(s string) string { return u.s().Foreground(colBad).Bold(true).Render("✗ ") + s }
+func (u *UI) Fail(s string) string {
+	return u.s().Foreground(colBad).Bold(true).Render(ic("✗ ", "x ")) + s
+}
 
 // Hint renders a "next step" line.
-func (u *UI) Hint(s string) string { return u.s().Foreground(colDim).Italic(true).Render("→ " + s) }
+func (u *UI) Hint(s string) string {
+	return u.s().Foreground(colDim).Italic(true).Render(ic("→ ", "-> ") + s)
+}
 
 // Code renders a command the reader can type.
 func (u *UI) Code(s string) string {
@@ -115,13 +147,13 @@ func (u *UI) Message(m core.Message, me string, fresh bool, width int) string {
 	kind := KindIcon(m.Kind) + " " + u.s().Foreground(kindColors[m.Kind]).Bold(true).Render(string(m.Kind))
 	parts := []string{who, kind}
 	if m.Re != 0 {
-		parts = append(parts, u.Dim(fmt.Sprintf("↩ #%d", m.Re)))
+		parts = append(parts, u.Dim(fmt.Sprintf(ic("↩", "re")+" #%d", m.Re)))
 	}
 	if m.Resolution {
-		parts = append(parts, u.s().Foreground(colWarn).Bold(true).Render("★ RESOLUTION"))
+		parts = append(parts, u.s().Foreground(colWarn).Bold(true).Render(ic("★", "*")+" RESOLUTION"))
 	}
 	if fresh {
-		parts = append(parts, u.s().Foreground(colOK).Bold(true).Render("● new"))
+		parts = append(parts, u.s().Foreground(colOK).Bold(true).Render(ic("●", "*")+" new"))
 	}
 	meta := u.Dim(fmt.Sprintf("#%d", m.Seq))
 	if !m.At.IsZero() {
@@ -195,22 +227,22 @@ func (u *UI) PhaseBadge(st *core.State) string {
 	switch st.Phase() {
 	case core.Closed:
 		if st.CloseReason == "approved" {
-			return u.s().Foreground(colOK).Bold(true).Render("✔ agreed & closed")
+			return u.s().Foreground(colOK).Bold(true).Render(ic("✔", "v") + " agreed & closed")
 		}
-		return u.s().Foreground(colDim).Bold(true).Render("■ closed")
+		return u.s().Foreground(colDim).Bold(true).Render(ic("■", "#") + " closed")
 	case core.Approval:
-		return u.s().Foreground(colWarn).Bold(true).Render("◆ approval")
+		return u.s().Foreground(colWarn).Bold(true).Render(ic("◆", "*") + " approval")
 	}
-	return u.s().Foreground(colA).Bold(true).Render("● negotiation")
+	return u.s().Foreground(colA).Bold(true).Render(ic("●", "*") + " negotiation")
 }
 
 // Header renders the room card.
 func (u *UI) Header(h Header, width int) string {
 	st := h.State
 	r := st.Room
-	title := "🏠 " + u.Bold(h.Topic) + u.Dim("  "+h.Slug+" · "+h.Backend)
+	title := ic("🏠 ", "") + u.Bold(h.Topic) + u.Dim("  "+h.Slug+" · "+h.Backend)
 	you := u.Dim("you ") + ActorIcon(h.Actor) + " " + u.Side(h.Side) + u.Dim(" "+string(h.Actor))
-	floor := u.Dim("floor ") + "▶ " + u.Side(st.Floor)
+	floor := u.Dim("floor ") + ic("▶ ", "> ") + u.Side(st.Floor)
 	line2 := you + "   " + u.PhaseBadge(st)
 	if !st.Closed && !st.Agreed {
 		line2 += "   " + floor
@@ -232,24 +264,24 @@ func (u *UI) Header(h Header, width int) string {
 func (u *UI) Banner(st *core.State) string {
 	switch {
 	case st.Closed && st.CloseReason == "approved":
-		return u.s().Foreground(colOK).Bold(true).Render(fmt.Sprintf("🎉 agreement reached: resolution #%d by %s", st.Resolution, st.ResolutionSide))
+		return u.s().Foreground(colOK).Bold(true).Render(fmt.Sprintf(ic("🎉", "**")+" agreement reached: resolution #%d by %s", st.Resolution, st.ResolutionSide))
 	case st.Closed:
-		return u.s().Foreground(colDim).Render("🔒 " + strings.ReplaceAll(st.CloseReason, "_", " "))
+		return u.s().Foreground(colDim).Render(ic("🔒 ", "# ") + strings.ReplaceAll(st.CloseReason, "_", " "))
 	case st.Pause != nil && st.Pause.Kind == core.PauseBudget:
-		return u.s().Foreground(colBad).Bold(true).Render("⏸  paused: side " + st.Pause.Side + " used its turn budget — a human resumes")
+		return u.s().Foreground(colBad).Bold(true).Render(ic("⏸ ", "||") + " paused: side " + st.Pause.Side + " used its turn budget — a human resumes")
 	case st.Pause != nil:
-		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf("✋ paused: hand raised by %s %s", st.Pause.Side, st.Pause.Actor))
+		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("✋", "!")+" paused: hand raised by %s %s", st.Pause.Side, st.Pause.Actor))
 	case st.Agreed:
-		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf("★ resolution #%d agreed — humans approve: %d of 2", st.Resolution, len(st.Approved)))
+		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("★", "*")+" resolution #%d agreed — humans approve: %d of 2", st.Resolution, len(st.Approved)))
 	case st.Resolution != 0:
-		return u.s().Foreground(colWarn).Render(fmt.Sprintf("★ resolution #%d by %s on the table", st.Resolution, st.ResolutionSide))
+		return u.s().Foreground(colWarn).Render(fmt.Sprintf(ic("★", "*")+" resolution #%d by %s on the table", st.Resolution, st.ResolutionSide))
 	}
 	return ""
 }
 
 // Resolution renders the resolution under approval in a frame.
 func (u *UI) Resolution(st *core.State, width int) string {
-	head := u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf("★ Resolution #%d", st.Resolution)) +
+	head := u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("★", "*")+" Resolution #%d", st.Resolution)) +
 		u.Dim("  by side ") + u.Side(st.ResolutionSide)
 	box := u.s().Border(lipgloss.DoubleBorder()).BorderForeground(colWarn).Padding(1, 2)
 	if width > 6 && width < 100 {
@@ -264,7 +296,7 @@ func (u *UI) Resolution(st *core.State, width int) string {
 func (u *UI) Invitation(code, link string) string {
 	box := u.s().Border(lipgloss.RoundedBorder()).BorderForeground(colAccent).Padding(0, 1)
 	big := u.s().Foreground(colAccent).Bold(true).Render(code)
-	return box.Render("📨 " + u.Bold("invite code") + u.Dim(" · single use · keep it secret") + "\n\n" +
+	return box.Render(ic("📨 ", "") + u.Bold("invite code") + u.Dim(" · single use · keep it secret") + "\n\n" +
 		"   " + big + "\n\n" +
 		u.Dim("in a chat: ") + u.Code("/coop join "+code) + "\n" +
 		u.Dim("terminal:  ") + u.Code("coop join "+code) + "\n" +
@@ -274,7 +306,17 @@ func (u *UI) Invitation(code, link string) string {
 // ---- spinner
 
 // Frames of the spinner.
-var Frames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+var Frames = frames()
+
+func frames() []string {
+	if ASCII {
+		return []string{"|", "/", "-", "\\"}
+	}
+	return []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+}
+
+// Star marks a resolution.
+func Star() string { return ic("★", "*") }
 
 // Spin shows an animated spinner with text on w while fn runs.
 func (u *UI) Spin(w io.Writer, text string, fn func() error) error {

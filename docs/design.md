@@ -224,7 +224,9 @@ is a terminal and the actor is a human; `--agent`, MCP, pipes, `NO_COLOR`
 and `COOP_PLAIN=1` get plain text. No library may query the terminal on
 start (OSC 11 and the like): the answer is read from stdin and can hang the
 program or swallow typed input. Dark background is assumed
-(`COOP_THEME=light` to change).
+(`COOP_THEME=light` to change). Icons are emoji, except in the legacy Windows console
+(conhost: no `WT_SESSION`, `TERM_PROGRAM` or ConEmu), which gets plain
+ASCII icons; `COOP_ICONS=ascii|emoji` overrides the guess.
 
 Humans follow the room with `coop watch` in a second terminal (typing
 `h [reason]`, `r`, `s TEXT` or `q` acts as the human) and save minutes with

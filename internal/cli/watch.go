@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/xpresstoparadise/coop-cli/internal/core"
+	"github.com/xpresstoparadise/coop-cli/internal/ui"
 )
 
 // pretty renders a message for a person reading the room.
@@ -214,7 +215,12 @@ func cmdExport(ctx context.Context, env *Env, args []string) error {
 	if err := os.WriteFile(*out, data, 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(env.Stdout, "exported %d messages to %s\n", len(log), *out)
+	if env.pretty() {
+		u := ui.New(env.Stdout)
+		fmt.Fprintln(env.Stdout, u.OK(fmt.Sprintf("exported %d messages to %s", len(log), u.Accent(*out))))
+	} else {
+		fmt.Fprintf(env.Stdout, "exported %d messages to %s\n", len(log), *out)
+	}
 	return nil
 }
 

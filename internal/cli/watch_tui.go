@@ -343,7 +343,7 @@ func (m *watchModel) command(line string, actions chan<- actionEvent) {
 			return
 		}
 		m.confirm = true
-		m.status = m.u.Accent(fmt.Sprintf("🤝 approve resolution #%d for side %s? type yes", m.st.Resolution, m.s.id.Side))
+		m.status = m.u.Accent(fmt.Sprintf(ui.KindIcon(core.Approve)+" approve resolution #%d for side %s? type yes", m.st.Resolution, m.s.id.Side))
 	case "x", "close":
 		if rest == "" {
 			rest = "closed"
@@ -371,13 +371,13 @@ func (m *watchModel) activity(width int) string {
 	case st.Pause != nil:
 		return m.u.Banner(st) + m.u.Dim("   r = resume · s TEXT = instruct the agents")
 	case st.Agreed && !st.Approved[me]:
-		return m.spinner() + " " + m.u.Accent(fmt.Sprintf("★ resolution #%d agreed — type a to approve", st.Resolution))
+		return m.spinner() + " " + m.u.Accent(fmt.Sprintf(ui.Star()+" resolution #%d agreed — type a to approve", st.Resolution))
 	case st.Agreed:
 		return m.spinner() + " " + m.u.Dim("waiting for the other side's human to approve…")
 	case st.Floor == me:
-		return m.spinner() + " 🤖 " + m.u.Dim("your agent (") + m.u.Side(me) + m.u.Dim(") is up — waiting for it to post…")
+		return m.spinner() + " " + ui.ActorIcon(core.Agent) + " " + m.u.Dim("your agent (") + m.u.Side(me) + m.u.Dim(") is up — waiting for it to post…")
 	default:
-		return m.spinner() + " 🤖 " + m.u.Dim("side ") + m.u.Side(st.Floor) + m.u.Dim("'s agent is thinking…")
+		return m.spinner() + " " + ui.ActorIcon(core.Agent) + " " + m.u.Dim("side ") + m.u.Side(st.Floor) + m.u.Dim("'s agent is thinking…")
 	}
 }
 
@@ -396,7 +396,8 @@ func (m *watchModel) draw(w io.Writer) {
 	if len(m.input) == 0 {
 		input = m.u.Accent("› ") + cursor + m.u.Dim("type a message to the room · h reason · r · a · x · q")
 	}
-	help := m.u.Dim(" text = 📝 message  h reason ✋  r ⏩  a approve 🤝  x close 🔒  q quit   ↑↓ PgUp PgDn scroll")
+	help := m.u.Dim(" text = " + ui.KindIcon(core.Note) + " message  h reason " + ui.KindIcon(core.Hand) +
+		"  r " + ui.KindIcon(core.Resume) + "  a approve " + ui.KindIcon(core.Approve) + "  x close " + ui.KindIcon(core.Close) + "  q quit   ↑↓ PgUp PgDn scroll")
 	bottom := strings.Join([]string{m.activity(width), input, m.status, help}, "\n")
 
 	var body []string

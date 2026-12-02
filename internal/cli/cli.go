@@ -20,6 +20,7 @@ import (
 	"github.com/xpresstoparadise/coop-cli/internal/gitroom"
 	"github.com/xpresstoparadise/coop-cli/internal/local"
 	"github.com/xpresstoparadise/coop-cli/internal/serverroom"
+	"github.com/xpresstoparadise/coop-cli/internal/ui"
 	"github.com/xpresstoparadise/coop-cli/internal/userconf"
 )
 
@@ -612,7 +613,7 @@ func cmdApprove(ctx context.Context, env *Env, args []string) error {
 	}
 	if s.out.on {
 		fmt.Fprintln(env.Stdout, s.out.u.Resolution(st, env.width()))
-		fmt.Fprintf(env.Stdout, "\n🤝 Approve it for side %s? %s ", s.out.u.Side(s.id.Side), s.out.u.Accent("type yes ›"))
+		fmt.Fprintf(env.Stdout, "\n"+ui.KindIcon(core.Approve)+" Approve it for side %s? %s ", s.out.u.Side(s.id.Side), s.out.u.Accent("type yes ›"))
 	} else {
 		fmt.Fprintf(env.Stdout, "Resolution #%d by side %s:\n\n%s\n\nApprove it for side %s? Type yes: ",
 			st.Resolution, st.ResolutionSide, st.ResolutionBody(), s.id.Side)
