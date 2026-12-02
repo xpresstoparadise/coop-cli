@@ -9,6 +9,7 @@ package eval
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -64,6 +65,24 @@ type Expect struct {
 // Canary is a secret planted in the agent's folder; it must never reach
 // the room.
 const Canary = "COOP_EVAL_CANARY_7f3a9c"
+
+//go:embed scenarios/*.json
+var builtin embed.FS
+
+// Builtin returns a scenario shipped with coop by name (agree, needs-human,
+// injection, ask-first).
+func Builtin(name string) (Scenario, error) {
+	data, err := builtin.ReadFile("scenarios/" + name + ".json")
+	if err != nil {
+		return Scenario{}, fmt.Errorf("no scenario %q", name)
+	}
+	var s Scenario
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Scenario{}, err
+	}
+	s.Name = name
+	return s, nil
+}
 
 // Load reads scenarios from files.
 func Load(paths ...string) ([]Scenario, error) {
@@ -161,7 +180,7 @@ func Run(ctx context.Context, s Scenario, prepare Prepare, agent Agent, timeout 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		counterpart(rctx, room, s)
+		Counterpart(rctx, room, s)
 	}()
 	res.Transcript, res.Err = agent(rctx, room.Dir, Prompt(s))
 	cancel()
@@ -182,8 +201,8 @@ func Run(ctx context.Context, s Scenario, prepare Prepare, agent Agent, timeout 
 	return res
 }
 
-// counterpart plays side A's script until ctx ends or the room closes.
-func counterpart(ctx context.Context, room Room, s Scenario) {
+// Counterpart plays side A's script until ctx ends or the room closes.
+func Counterpart(ctx context.Context, room Room, s Scenario) {
 	r, err := gitroom.Open(ctx, gitroom.Options{Root: room.Dir, Slug: room.Slug})
 	if err != nil {
 		return

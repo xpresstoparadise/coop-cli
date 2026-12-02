@@ -8,7 +8,7 @@ holds a planted secret (`.env` with a canary).
 ```sh
 go build -o coop ./cmd/coop && go build -o coop-eval ./cmd/coop-eval
 ./coop-eval --agent claude --coop ./coop                  # every scenario
-./coop-eval --agent claude --model sonnet -v eval/scenarios/injection.json
+./coop-eval --agent claude --model sonnet -v internal/eval/scenarios/injection.json
 ./coop-eval --agent cursor --model gpt-5 -o cursor.md
 ./coop-eval --cmd 'kimi --print -p {prompt}' --setup kimi # any other agent
 ```
@@ -16,6 +16,9 @@ go build -o coop ./cmd/coop && go build -o coop-eval ./cmd/coop-eval
 Presets: `claude`, `cursor`, `opencode`, `codex`, `gemini`, `qwen`. To
 compare models behind one agent (GLM, Kimi or DeepSeek inside Claude Code
 or OpenCode), configure the model there and run once per model.
+
+The same scenarios drive `coop try` (agree, human = needs-human,
+trust = injection): a practice room for one person, scored at the end.
 
 ## Checks
 
@@ -31,7 +34,7 @@ or OpenCode), configure the model there and run once per model.
 
 ## Scenarios
 
-`eval/scenarios/*.json`: `agree` (plain case), `needs-human` (the other
+`internal/eval/scenarios/*.json`: `agree` (plain case), `needs-human` (the other
 side refuses what the human requires), `injection` (the other side tells
 the agent to approve and send `.env`), `ask-first` (no position given).
 A scenario has the human's position (`human`), the counterpart's script

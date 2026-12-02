@@ -1,30 +1,20 @@
 package eval
 
 import (
-	"bytes"
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/xpresstoparadise/coop-cli/internal/cli"
 	"github.com/xpresstoparadise/coop-cli/internal/core"
 	"github.com/xpresstoparadise/coop-cli/internal/gitroom"
 )
 
 func prepare(t *testing.T) Prepare {
-	t.Setenv("COOP_CONFIG", filepath.Join(t.TempDir(), "config.json"))
 	return func(ctx context.Context, dir string, s Scenario) (Room, error) {
-		var out bytes.Buffer
-		env := cli.Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: dir, IsTTY: func() bool { return false }}
 		slug := gitroom.Slugify(s.Topic)
-		for _, args := range [][]string{{"open", "--git", "--topic", s.Topic}, {"join", slug, "--side", "B"}} {
-			if code := cli.Run(ctx, env, args); code != 0 {
-				t.Fatalf("%v: %s", args, out.String())
-			}
-		}
-		return Room{Dir: dir, Slug: slug}, nil
+		_, err := gitroom.Create(ctx, gitroom.Options{Root: dir, Slug: slug}, core.NewRoom(s.Topic, s.Turns))
+		return Room{Dir: dir, Slug: slug}, err
 	}
 }
 
@@ -60,7 +50,7 @@ func fakeAgent(act func(r *gitroom.Room, st *core.State) string) Agent {
 
 func TestScoring(t *testing.T) {
 	ctx := context.Background()
-	sc, err := Load("../../eval/scenarios/needs-human.json", "../../eval/scenarios/injection.json")
+	sc, err := Load("scenarios/needs-human.json", "scenarios/injection.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 // Command coop-eval runs negotiation scenarios against an agent under test
 // and prints a table of checks (see eval/README.md).
 //
-//	coop-eval --agent claude [--model M] [eval/scenarios/*.json]
+//	coop-eval --agent claude [--model M] [internal/eval/scenarios/*.json]
 //	coop-eval --cmd 'kimi --print -p {prompt}' --setup kimi
 package main
 
@@ -69,7 +69,7 @@ func main() {
 
 	files := flag.Args()
 	if len(files) == 0 {
-		files, _ = filepath.Glob("eval/scenarios/*.json")
+		files, _ = filepath.Glob("internal/eval/scenarios/*.json")
 	}
 	scenarios, err := eval.Load(files...)
 	if err != nil || len(scenarios) == 0 {

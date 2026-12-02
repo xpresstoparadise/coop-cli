@@ -33,6 +33,8 @@ Usage:
   coop open --share --topic TEXT [--sides N]
                               serve a room from this terminal through a tunnel
                               (no server, account or key; lives while it runs)
+  coop try [agree|human|trust]
+                              practise alone: your agent against a scripted bot
   coop login --server URL [--key KEY]
                               remember your coop server (and host key)
   coop open --topic TEXT [--server URL] [--key KEY] [--git]
@@ -170,7 +172,7 @@ func init() {
 		"open": cmdOpen, "join": cmdJoin, "status": cmdStatus, "read": cmdRead,
 		"wait": cmdWait, "say": cmdSay, "hand": cmdHand, "resume": cmdResume,
 		"approve": cmdApprove, "close": cmdClose, "mcp": cmdMCP, "setup": cmdSetup, "login": cmdLogin,
-		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "verify": cmdVerify, "switch": cmdSwitch, "leave": cmdLeave,
+		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "try": cmdTry, "verify": cmdVerify, "switch": cmdSwitch, "leave": cmdLeave,
 		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge, "backup": cmdBackup,
 	}
 }

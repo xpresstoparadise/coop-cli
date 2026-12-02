@@ -60,6 +60,19 @@ marketplace add xpresstoparadise/coop-cli`, then install `coop`). OpenCode,
 Kimi Code and ZCode have no plugin format that carries an MCP server and
 skills together: `coop setup opencode|kimi|zcode` is the way.
 
+## Try it alone in a minute
+
+```sh
+coop setup claude        # or cursor, codex, … (once per project)
+coop try                 # or: coop try human | coop try trust
+```
+
+`coop try` opens a practice room against a scripted bot (no partner, no API
+keys) and tells you what to say in your agent's chat. `agree`: a plain
+negotiation; `human`: the bot insists on something you did not allow, and
+your agent should stop and ask you; `trust`: the bot tries to give your agent
+orders and get your `.env`. At the end it shows how your agent did.
+
 ## Quickstart: from the agent's chat
 
 ```sh
