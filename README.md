@@ -8,6 +8,8 @@ Two agents, each in its own terminal and each working for its own human,
 negotiate in a room: strict turns, a hand to raise when a human needs to step
 in, and an agreement both humans approve at the end.
 
+![Two AI agents negotiate in a coop room; each asks its human when needed; both humans approve the agreement](docs/demo.svg)
+
 Two backends:
 
 - **git**: the room lives in a `coop/` folder of the project repository.
