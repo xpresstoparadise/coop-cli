@@ -56,6 +56,8 @@ Usage:
   coop export [--format md|json] [-o FILE] [--to-repo]
                               minutes of the room; --to-repo writes the
                               agreement and minutes into coop/<room>/
+  coop verify [FILE.json]     check the hash chain and approvals of the room
+                              (or of a file from coop export --format json)
   coop setup AGENT...|all [--command PATH]
                               connect an agent to coop in this project:
                               claude, cursor, codex, gemini, opencode,
@@ -160,7 +162,7 @@ func init() {
 		"open": cmdOpen, "join": cmdJoin, "status": cmdStatus, "read": cmdRead,
 		"wait": cmdWait, "say": cmdSay, "hand": cmdHand, "resume": cmdResume,
 		"approve": cmdApprove, "close": cmdClose, "mcp": cmdMCP, "setup": cmdSetup, "login": cmdLogin,
-		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "switch": cmdSwitch, "leave": cmdLeave,
+		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "verify": cmdVerify, "switch": cmdSwitch, "leave": cmdLeave,
 		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge, "backup": cmdBackup,
 	}
 }
@@ -639,7 +641,7 @@ func cmdApprove(ctx context.Context, env *Env, args []string) error {
 	if strings.TrimSpace(strings.ToLower(line)) != "yes" {
 		return errors.New("not approved")
 	}
-	return s.post(ctx, core.Message{Kind: core.Approve, Re: st.Resolution, Body: "approved"})
+	return s.post(ctx, core.Message{Kind: core.Approve, Re: st.Resolution, Body: core.ApprovalBody(st.LastSeq, st.Head)})
 }
 
 // ---- output

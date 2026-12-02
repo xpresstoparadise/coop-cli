@@ -306,7 +306,8 @@ func minutes(st *core.State, slug, backend string, log []core.Message) string {
 		b.WriteString(st.ResolutionBody() + "\n")
 	}
 	b.WriteString("\n## Thread\n")
-	for _, m := range log {
+	chain := core.Chain(r, log)
+	for i, m := range log {
 		fmt.Fprintf(&b, "\n### #%d · %s %s · %s", m.Seq, m.Side, m.Actor, m.Kind)
 		if m.Re != 0 {
 			fmt.Fprintf(&b, " re #%d", m.Re)
@@ -314,8 +315,9 @@ func minutes(st *core.State, slug, backend string, log []core.Message) string {
 		if m.Resolution {
 			b.WriteString(" · resolution")
 		}
-		fmt.Fprintf(&b, "\n\n%s\n", m.Body)
+		fmt.Fprintf(&b, " · `%s`\n\n%s\n", chain[i][:19], m.Body)
 	}
+	fmt.Fprintf(&b, "\n---\nLog hash (head): `%s`\n", core.Head(r, log))
 	return b.String()
 }
 
@@ -336,9 +338,11 @@ func exportJSON(st *core.State, slug, backend string, log []core.Message) any {
 		Backend   string         `json:"backend"`
 		State     summary        `json:"state"`
 		Agreement string         `json:"agreement,omitempty"`
+		Head      string         `json:"head"`
+		Hashes    []string       `json:"hashes"`
 		Log       []core.Message `json:"log"`
 	}{
-		Room: st.Room, Slug: slug, Backend: backend, Log: log,
+		Room: st.Room, Slug: slug, Backend: backend, Log: log, Head: core.Head(st.Room, log), Hashes: core.Chain(st.Room, log),
 		State: summary{Phase: st.Phase(), Outcome: outcome(st), CloseReason: st.CloseReason, Resolution: st.Resolution,
 			ResolutionSide: st.ResolutionSide, Agreed: st.Agreed, Approved: st.Approved, TurnsUsed: st.TurnsUsed},
 	}

@@ -83,6 +83,18 @@ Kinds:
    previous one.
 5. A human may `close` the room at any time.
 
+### Tamper-evident minutes
+
+The log is a hash chain: `h0 = sha256(room)`, `hN = sha256(hN-1, message N)`
+(seq, side, actor, kind, re, resolution, time to the second, body). Nothing
+is stored: both sides compute the same chain from the same log. Every
+approval pins the chain head it approved (`approved; log #N sha256:…`), the
+agreement file ends with the head after the closing approval, and the
+minutes list each message's hash and the head. `coop verify` (a room, or a
+JSON export) recomputes the chain and checks every pin: an edit of any
+earlier message — on the server or in git — breaks it. Each side keeps its
+own agreement file, so a server cannot rewrite history unnoticed.
+
 ## 4. Trust model
 
 - A side is protected from the **other** side: agent B can never act as A,

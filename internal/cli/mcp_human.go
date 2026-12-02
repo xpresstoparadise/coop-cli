@@ -110,7 +110,7 @@ func humanApprove(ctx context.Context, s *mcpServer, a map[string]any) (string, 
 	if confirm != "" && confirm == want && wantSeq == key {
 		s.approveToken = ""
 		s.mu.Unlock()
-		return postAsHuman(ctx, sess, out, core.Message{Kind: core.Approve, Re: st.Resolution, Body: "approved"})
+		return postAsHuman(ctx, sess, out, core.Message{Kind: core.Approve, Re: st.Resolution, Body: core.ApprovalBody(st.LastSeq, st.Head)})
 	}
 	token := newToken()
 	s.approveToken, s.approveSeq = token, key

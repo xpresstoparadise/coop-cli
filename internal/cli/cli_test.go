@@ -87,8 +87,18 @@ func negotiate(t *testing.T, tm *term, agreement string) {
 		t.Fatal(err)
 	}
 	mustContain(t, string(data), "cursor pagination, 100 per page")
+	mustContain(t, string(data), "Log hash after #")
 	mustContain(t, tm.run(0, cmd(a, "status")...), "closed: approved")
 	tm.run(1, "status") // two sides here: must choose
+
+	// Issue #13: the chain checks out, and an edited export does not.
+	mustContain(t, tm.run(0, cmd(a, "verify")...), "hash chain and approvals check out")
+	exp := filepath.Join(tm.dir, "minutes.json")
+	tm.run(0, cmd(a, "export", "--format", "json", "-o", exp)...)
+	mustContain(t, tm.run(0, "verify", exp), "check out")
+	raw, _ := os.ReadFile(exp)
+	os.WriteFile(exp, []byte(strings.ReplaceAll(string(raw), "cursor pagination", "offset pagination")), 0o644)
+	mustContain(t, tm.run(1, "verify", exp), "problem")
 }
 
 func TestWaitWakesOnOtherSide(t *testing.T) {

@@ -125,12 +125,15 @@ type State struct {
 	// LastHumanSeq is the seq of the latest human message, 0 if none.
 	LastHumanSeq int `json:"last_human_seq,omitempty"`
 
+	// Head is the hash chain over the log so far (see chain.go).
+	Head string `json:"head"`
+
 	resolutionBody string
 }
 
 // NewState returns the state of an empty room. Side A holds the floor.
 func NewState(r Room) *State {
-	return &State{Room: r, Floor: r.Sides[0], TurnsUsed: map[string]int{}, Approved: map[string]bool{}}
+	return &State{Room: r, Floor: r.Sides[0], TurnsUsed: map[string]int{}, Approved: map[string]bool{}, Head: Genesis(r)}
 }
 
 // Replay builds the state from a log, checking every message.
@@ -183,6 +186,7 @@ func (s *State) Apply(m Message) (Message, error) {
 	}
 	s.effect(m)
 	s.LastSeq = m.Seq
+	s.Head = NextHash(s.Head, m)
 	if m.Actor == Human {
 		s.LastHumanSeq = m.Seq
 	}

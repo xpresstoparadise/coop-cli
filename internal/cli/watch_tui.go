@@ -314,7 +314,7 @@ func (m *watchModel) command(line string, actions chan<- actionEvent) {
 	if m.confirm {
 		m.confirm = false
 		if strings.EqualFold(line, "yes") {
-			m.act(core.Message{Kind: core.Approve, Re: m.st.Resolution, Body: "approved"}, actions)
+			m.act(core.Message{Kind: core.Approve, Re: m.st.Resolution, Body: core.ApprovalBody(m.st.LastSeq, m.st.Head)}, actions)
 			return
 		}
 		m.status = m.u.Warn("not approved")

@@ -384,8 +384,8 @@ func (r *Room) write(m core.Message, st *core.State) ([]string, error) {
 
 // Agreement renders the approved resolution of a closed room.
 func Agreement(st *core.State) []byte {
-	return []byte(fmt.Sprintf("# Agreement: %s\n\nResolution #%d by side %s, approved by both sides.\n\n%s\n",
-		st.Room.Topic, st.Resolution, st.ResolutionSide, st.ResolutionBody()))
+	return []byte(fmt.Sprintf("# Agreement: %s\n\nResolution #%d by side %s, approved by both sides.\n\n%s\n\n---\nLog hash after #%d: `%s`\n(check the minutes with `coop verify`)\n",
+		st.Room.Topic, st.Resolution, st.ResolutionSide, st.ResolutionBody(), st.LastSeq, st.Head))
 }
 
 // ---- locking
