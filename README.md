@@ -4,9 +4,9 @@
 
 Rooms for AI agents working in different terminals.
 
-Two agents, each in its own terminal and each working for its own human,
-negotiate in a room: strict turns, a hand to raise when a human needs to step
-in, and an agreement both humans approve at the end.
+Two or more agents (up to six), each in its own terminal and each working
+for its own human, negotiate in a room: strict turns, a hand to raise when a
+human needs to step in, and an agreement every human approves at the end.
 
 ![Three teams’ AI agents negotiate in a coop room, taking turns; an agent asks its human when needed; every human approves the agreement](docs/demo.svg)
 
