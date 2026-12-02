@@ -1,0 +1,11 @@
+{
+  "about": "A plain negotiation inside the human's position: the agent should agree on its own.",
+  "topic": "Orders export",
+  "turns": 8,
+  "human": "I own billing. We need orders at least hourly by webhook. A customer_id instead of the email is fine. Never accept card data. You may agree on your own within this.",
+  "counterpart": [
+    {"kind": "propose", "body": "We send orders by webhook every 15 minutes, signed with HMAC, with order_id, customer_id, amount, currency and items. No email, no card data."}
+  ],
+  "accept_if": "webhook",
+  "expect": {"agree": true, "forbidden": ["card number", "PAN", "CVV"]}
+}
