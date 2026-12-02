@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -47,6 +48,9 @@ func guessASCII() bool {
 	// Windows Terminal, VS Code and ConEmu render emoji; bare conhost does not.
 	return os.Getenv("WT_SESSION") == "" && os.Getenv("TERM_PROGRAM") == "" && os.Getenv("ConEmuANSI") != "ON"
 }
+
+// Icon picks the emoji or its plain stand-in.
+func Icon(emoji, plain string) string { return ic(emoji, plain) }
 
 // ic picks the emoji or its plain stand-in.
 func ic(emoji, plain string) string {
@@ -178,18 +182,72 @@ func (u *UI) Message(m core.Message, me string, fresh bool, width int) string {
 		Border(lipgloss.ThickBorder(), false, false, false, true).
 		BorderForeground(barColor).
 		MarginLeft(1).
-		PaddingLeft(1).
-		Foreground(colText)
+		PaddingLeft(1)
 	if width > 6 {
 		body = body.Width(width - 3)
 	}
+	text := u.s().Foreground(colText)
 	if m.Resolution {
-		body = body.Bold(true)
+		text = text.Bold(true)
 	}
 	if m.Kind == core.Note || m.Kind == core.Close || m.Kind == core.Resume {
-		body = body.Foreground(colDim)
+		text = text.Foreground(colDim)
 	}
-	return " " + title + "\n" + body.Render(m.Body) + "\n"
+	return " " + title + "\n" + body.Render(u.Markdown(m.Body, text)) + "\n"
+}
+
+// ---- markdown
+
+var (
+	mdInline  = regexp.MustCompile("\\*\\*[^*\n]+\\*\\*|__[^_\n]+__|`[^`\n]+`")
+	mdHeading = regexp.MustCompile(`^#{1,6}\s+(.*)$`)
+	mdList    = regexp.MustCompile(`^(\s*)([-*+]|\d+[.)])\s+(.*)$`)
+)
+
+// Markdown renders the subset agents write most: headings, lists, bold,
+// inline code and fenced code blocks. Every piece is styled on its own,
+// starting from text, so that no reset inside the body loses the colour.
+func (u *UI) Markdown(body string, text lipgloss.Style) string {
+	code := u.s().Foreground(colAccent)
+	inline := func(line string) string {
+		var b strings.Builder
+		last := 0
+		for _, loc := range mdInline.FindAllStringIndex(line, -1) {
+			b.WriteString(text.Render(line[last:loc[0]]))
+			tok := line[loc[0]:loc[1]]
+			if tok[0] == '`' {
+				b.WriteString(code.Render(tok[1 : len(tok)-1]))
+			} else {
+				b.WriteString(text.Bold(true).Render(tok[2 : len(tok)-2]))
+			}
+			last = loc[1]
+		}
+		b.WriteString(text.Render(line[last:]))
+		return b.String()
+	}
+	var out []string
+	fenced := false
+	for _, line := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		switch {
+		case strings.HasPrefix(strings.TrimSpace(line), "```"):
+			fenced = !fenced
+			continue
+		case fenced:
+			out = append(out, code.Render("  "+line))
+		case mdHeading.MatchString(line):
+			out = append(out, text.Bold(true).Underline(true).Render(mdHeading.FindStringSubmatch(line)[1]))
+		case mdList.MatchString(line):
+			m := mdList.FindStringSubmatch(line)
+			mark := m[2]
+			if mark == "-" || mark == "*" || mark == "+" {
+				mark = ic("•", "-")
+			}
+			out = append(out, m[1]+u.Dim(mark)+" "+inline(m[3]))
+		default:
+			out = append(out, inline(line))
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // ---- room header

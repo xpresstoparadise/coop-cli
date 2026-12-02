@@ -29,3 +29,18 @@ func TestASCIIIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdown(t *testing.T) {
+	u := New(&bytes.Buffer{})
+	got := u.Markdown("## Plan\n- **REST** with `cursor`\n1. two\n```\ncode **here**\n```\nplain", u.s())
+	for _, bad := range []string{"##", "**REST", "`"} {
+		if bytes.Contains([]byte(got), []byte(bad)) {
+			t.Fatalf("markdown left %q:\n%s", bad, got)
+		}
+	}
+	for _, want := range []string{"Plan", "REST", "cursor", "1. two", "code **here**", "plain"} {
+		if !bytes.Contains([]byte(got), []byte(want)) {
+			t.Fatalf("markdown lost %q:\n%s", want, got)
+		}
+	}
+}

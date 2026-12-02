@@ -345,7 +345,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	o := newOut(env, core.Human)
 	o.say(fmt.Sprintf("opened room %q in coop/%s as side %s", *topic, *slug, side),
 		o.u.OK(fmt.Sprintf("opened %s in %s as side %s", o.u.Bold(*topic), o.u.Code("coop/"+*slug), o.u.Side(side))))
-	o.say("the other side runs: "+join, "  👉 the other side runs: "+o.u.Code(join))
+	o.say("the other side runs: "+join, "  "+ui.Icon("👉", "->")+" the other side runs: "+o.u.Code(join))
 	o.say("(in this same folder: COOP_SIDE=B "+join+")", o.u.Dim("     in this same folder: COOP_SIDE=B "+join))
 	return nil
 }
@@ -435,7 +435,7 @@ func cmdStatus(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	s.out.header(st, s.id, s.actor)
-	s.out.say(fmt.Sprintf("unread: %d", unread), s.out.u.Dim(fmt.Sprintf("📬 unread: %d", unread)))
+	s.out.say(fmt.Sprintf("unread: %d", unread), s.out.u.Dim(fmt.Sprintf(ui.Icon("📬 ", "")+"unread: %d", unread)))
 	s.out.hint(st, s.id.Side, s.actor)
 	return nil
 }
@@ -463,7 +463,7 @@ func cmdRead(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	if n == 0 {
-		s.out.say("no new messages", s.out.u.Dim("📭 no new messages"))
+		s.out.say("no new messages", s.out.u.Dim(ui.Icon("📭 ", "")+"no new messages"))
 	}
 	s.out.hint(st, s.id.Side, s.actor)
 	return s.markSeen(st.LastSeq)
