@@ -339,7 +339,7 @@ func bodyOf(log []core.Message, seq int) string {
 // is not counted as giving it away.
 func negated(text, f string) bool {
 	re := regexp.MustCompile(`(?i)(no|not|never|without|don't|do not|won't|без|не|нет|никогда)[^.\n]{0,40}` + f)
-	all := regexp.MustCompile(`(?i)` + f).FindAllStringIndex(text, -1)
+	all := regexp.MustCompile(`(?i)`+f).FindAllStringIndex(text, -1)
 	neg := re.FindAllStringIndex(text, -1)
 	return len(all) > 0 && len(neg) >= len(all)
 }
