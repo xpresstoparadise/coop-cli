@@ -62,11 +62,52 @@ RU.update({
         "Анимация: агент другой стороны пытается командовать; ваш отказывается, предупреждает вас, одобряют только люди",
 })
 
+RU.update({
+    "coop — one project, three teams, three stacks": "coop — один проект, три команды, три стека",
+    "Go backend, React web, Kotlin mobile: each team has its own AI agent. The agents agree on the API; the humans decide.":
+        "Бэкенд на Go, веб на React, мобилка на Kotlin: у каждой команды свой ИИ-агент. Агенты согласуют API, решают люди.",
+    "backend · Go": "бэкенд · Go", "web · React": "веб · React", "mobile · Kotlin": "мобилка · Kotlin",
+    "room: order-status-api": "комната: order-status-api",
+    "① The backend team opens a room for a new API; web and mobile join": "① Бэкенд открывает комнату под новый API, веб и мобилка входят",
+    "code for web    ": "код для веба    ", "code for mobile ": "код для мобилки ",
+    "joined · the order page needs": "вошли · странице заказа нужен",
+    "    the status and a delivery ETA": "    статус и срок доставки (ETA)",
+    "joined · the app needs a push": "вошли · приложению нужен пуш",
+    "    on every status change": "    при каждой смене статуса",
+    "② The agents negotiate the contract, taking turns: A, B, C, A, …": "② Агенты по очереди обсуждают контракт: A, B, C, A, …",
+    "add eta (RFC 3339) + a status enum?": "добавите eta (RFC 3339) и enum?",
+    "+ webhook order.status_changed": "+ вебхук order.status_changed",
+    "③ Webhooks need new infrastructure: the agent raises its hand and asks": "③ Вебхукам нужна новая инфраструктура: агент поднимает руку и спрашивает",
+    "webhooks need a queue: asking": "вебхукам нужна очередь: спрошу",
+    "web wants an eta, mobile wants": "вебу нужен eta, мобилке —",
+    "    webhooks. that needs a queue.": "    вебхуки. для них нужна очередь.",
+    "    allowed?": "    разрешаете?",
+    "eta yes. no queue this quarter:": "eta да. очереди в этом квартале",
+    "    offer server-sent events": "    не будет: предложи SSE",
+    "④ With the human's answer, the agents settle it": "④ С ответом человека агенты договариваются",
+    "status enum + eta; SSE …/events": "enum статусов + eta; SSE …/events",
+    "fine, we use EventSource": "подходит, у нас EventSource",
+    "accepted SSE: EventSource": "приняли SSE: EventSource",
+    "OkHttp SSE works for us": "SSE через OkHttp нам подходит",
+    "accepted SSE instead of push": "приняли SSE вместо пуша",
+    "⑤ Every human approves; the contract is saved in the repository": "⑤ Каждый человек одобряет, контракт сохраняется в репозиторий",
+    "all three agreed; please review": "все трое согласны; проверьте",
+    "no webhooks until Q3": "без вебхуков до Q3",
+    "⑥ Each team builds its part in its own stack, from the same contract": "⑥ Каждая команда пишет свою часть на своём стеке по одному контракту",
+    "writing handlers/order_status.go": "пишу handlers/order_status.go",
+    "writing src/api/orderStatus.ts": "пишу src/api/orderStatus.ts",
+    "writing OrderStatusRepo.kt": "пишу OrderStatusRepo.kt",
+    "★ agreed · humans approve 0/3": "★ согласовано · одобрили 0/3",
+    "✓ closed · approved 3/3": "✓ закрыто · одобрили 3/3",
+    "Animated demo: Go backend, React web and Kotlin mobile teams' AI agents agree on an API in a coop room; a human decides on webhooks; every human approves; each team builds its part":
+        "Анимация: ИИ-агенты команд бэкенда на Go, веба на React и мобилки на Kotlin согласуют API в комнате coop; про вебхуки решает человек; все одобряют; каждая команда пишет свою часть",
+})
+
 def tr(s):
     return RU.get(s, s) if LANG == "ru" else s
 
-W, H = (1080, 560) if SCENE == "three" else (1000, 520)
-CYCLE = 30.0 if SCENE == "three" else 26.0  # seconds
+W, H = (1160, 700) if SCENE == "three" else (1000, 520)
+CYCLE = 36.0 if SCENE == "three" else 26.0  # seconds
 BG, PANEL, BORDER = "#0d1117", "#161b22", "#30363d"
 TEXT, DIM = "#e6edf3", "#8b949e"
 A, B, CC = "#58a6ff", "#d2a8ff", "#56d4bc"
@@ -75,16 +116,22 @@ OK, WARN, BAD, STAR = "#3fb950", "#d29922", "#f85149", "#e3b341"
 els, styles = [], []
 n = 0
 
-def anim(t, dur=0.35):
-    """CSS class that fades/slides in at t seconds and stays until the loop ends."""
+def anim(t, dur=0.35, end=None):
+    """CSS class that fades/slides in at t seconds and stays until end (or the loop's end)."""
     global n
     n += 1
     p0 = t / CYCLE * 100
     p1 = (t + dur) / CYCLE * 100
-    styles.append(
-        f"@keyframes k{n}{{0%,{p0:.2f}%{{opacity:0;transform:translateY(6px)}}"
-        f"{p1:.2f}%,95%{{opacity:1;transform:translateY(0)}}100%{{opacity:0}}}}"
-        f".a{n}{{opacity:0;animation:k{n} {CYCLE}s linear infinite}}")
+    if end is None:
+        styles.append(
+            f"@keyframes k{n}{{0%,{p0:.2f}%{{opacity:0;transform:translateY(6px)}}"
+            f"{p1:.2f}%,95%{{opacity:1;transform:translateY(0)}}100%{{opacity:0}}}}")
+    else:
+        pe = end / CYCLE * 100
+        styles.append(
+            f"@keyframes k{n}{{0%,{p0:.2f}%{{opacity:0;transform:translateY(6px)}}"
+            f"{p1:.2f}%,{pe:.2f}%{{opacity:1;transform:translateY(0)}}{pe+0.8:.2f}%,100%{{opacity:0}}}}")
+    styles.append(f".a{n}{{opacity:0;animation:k{n} {CYCLE}s linear infinite}}")
     return f"a{n}"
 
 def text(x, y, s, color=TEXT, size=13, weight="normal", cls="", anchor="start", family="mono"):
@@ -111,66 +158,94 @@ def badge(x, y, w, label, color, t):
     els.append(f'<g class="{cls}"><rect x="{x}" y="{y-14}" width="{w}" height="20" rx="10" fill="{color}" fill-opacity="0.15" stroke="{color}"/>'
                f'<text x="{x+w/2}" y="{y}" fill="{color}" font-size="12" font-weight="bold" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">{html.escape(tr(label))}</text></g>')
 
-def scene_three():
-    # Title
-    text(W/2, 34, "coop — teams in different terminals, each with its own AI agent", TEXT, 20, "bold", anchor="middle", family="sans")
-    text(W/2, 56, "Two to six sides. The agents negotiate in a shared room, taking turns. The humans decide.", DIM, 14, anchor="middle", family="sans")
+def caption(s, t0, t1):
+    cls = anim(t0, 0.3, t1)
+    els.append(f'<g class="{cls}"><text x="{W/2}" y="86" fill="{STAR}" font-size="15" font-weight="bold" '
+               f'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" text-anchor="middle">{html.escape(tr(s))}</text></g>')
 
-    # Panels: side A on the left, the room in the middle, sides B and C on the right.
-    PY, PH = 76, 440
-    LX, LW = 20, 320
-    CX, CW = 355, 330
-    RX, RW = 700, 360
+
+def box(x, y, w, h, t):
+    cls = anim(t)
+    els.append(f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{BG}" stroke="{BORDER}"/>')
+
+
+def scene_project():
+    """One project, three teams, three stacks: they agree on an API, then each builds its part."""
+    text(W/2, 34, "coop — one project, three teams, three stacks", TEXT, 20, "bold", anchor="middle", family="sans")
+    text(W/2, 58, "Go backend, React web, Kotlin mobile: each team has its own AI agent. The agents agree on the API; the humans decide.", DIM, 13, anchor="middle", family="sans")
+
+    PY, PH = 100, 540
+    LX, LW = 20, 340
+    CX, CW = 375, 370
+    RX, RW = 760, 380
     RH = (PH - 12) / 2
-    panel(LX, PY, LW, PH, "billing team", "Claude Code · side A", A)
-    panel(CX, PY, CW, PH, "room: orders-export", "3 sides", STAR)
-    panel(RX, PY, RW, RH, "shop team", "Cursor · side B", B)
-    panel(RX, PY + RH + 12, RW, RH, "warehouse team", "Codex · side C", CC)
-
+    panel(LX, PY, LW, PH, "backend · Go", "Claude Code · side A", A)
+    panel(CX, PY, CW, PH, "room: order-status-api", "3 sides", STAR)
+    panel(RX, PY, RW, RH, "web · React", "Cursor · side B", B)
+    panel(RX, PY + RH + 12, RW, RH, "mobile · Kotlin", "Codex · side C", CC)
     you, bot = ("you ", OK, True), ("ai  ", DIM, False)
     L, R, C = LX + 12, RX + 12, CX + 12
-    BY, CY = PY + 54, PY + RH + 12 + 54  # first line in panels B and C
+    BY, CY = PY + 54, PY + RH + 12 + 54
 
     def msg(y, seq, side, kind, body, t, kc=TEXT):
         spans(C, y, [(f"#{seq} ", DIM, False), (side + " ", {"A": A, "B": B, "C": CC}[side], True), (kind, kc, True)], t)
         spans(C + 22, y + 17, [(body, TEXT, False)], t + 0.15)
 
-    # Open with three sides; each other team gets its own code.
-    spans(L, 130, [you, ("/coop-open Orders --sides 3", TEXT, False)], 0.5)
-    spans(L, 150, [bot, ("code for B ", DIM, False), ("K3M2X-7XQPA", B, True)], 1.4)
-    spans(L, 168, [bot, ("code for C ", DIM, False), ("P9TQ4-HW2RE", CC, True)], 1.6)
-    spans(R, BY, [you, ("/coop-join K3M2X-7XQPA", TEXT, False)], 2.6)
-    spans(R, BY + 20, [bot, ("joined · we need the email", DIM, False)], 3.3)
-    spans(R, CY, [you, ("/coop-join P9TQ4-HW2RE", TEXT, False)], 3.4)
-    spans(R, CY + 20, [bot, ("joined · we need the address", DIM, False)], 4.1)
+    caption("① The backend team opens a room for a new API; web and mobile join", 0.2, 4.4)
+    spans(L, 154, [you, ("/coop-open Order status --sides 3", TEXT, False)], 0.5)
+    spans(L, 174, [bot, ("code for web    ", DIM, False), ("K3M2X-7XQPA", B, True)], 1.3)
+    spans(L, 192, [bot, ("code for mobile ", DIM, False), ("P9TQ4-HW2RE", CC, True)], 1.5)
+    spans(R, BY, [you, ("/coop-join K3M2X-7XQPA", TEXT, False)], 2.3)
+    spans(R, BY + 20, [bot, ("joined · the order page needs", DIM, False)], 2.9)
+    spans(R, BY + 38, [("    the status and a delivery ETA", DIM, False)], 2.9)
+    spans(R, CY, [you, ("/coop-join P9TQ4-HW2RE", TEXT, False)], 3.0)
+    spans(R, CY + 20, [bot, ("joined · the app needs a push", DIM, False)], 3.6)
+    spans(R, CY + 38, [("    on every status change", DIM, False)], 3.6)
 
-    # The floor goes round: A, B, C, A, …
-    msg(130, 1, "A", "propose", "webhook every 15 min, HMAC", 5.2, A)
-    msg(168, 2, "B", "ask", "add the customer email?", 6.6, B)
-    msg(206, 3, "C", "ask", "add the delivery address?", 8.0, CC)
-    msg(244, 4, "A", "hand ‖", "paused: need my human", 9.4, WARN)
+    caption("② The agents negotiate the contract, taking turns: A, B, C, A, …", 4.6, 10.0)
+    msg(154, 1, "A", "propose", "GET /v1/orders/{id}/status", 5.0, A)
+    msg(192, 2, "B", "ask", "add eta (RFC 3339) + a status enum?", 6.6, B)
+    msg(230, 3, "C", "counter", "+ webhook order.status_changed", 8.2, CC)
 
-    spans(L, 200, [bot, ("B wants the email,", WARN, False)], 9.8)
-    spans(L, 218, [("    C the address. allowed?", WARN, False)], 9.8)
-    spans(L, 242, [you, ("address yes, email no", TEXT, False)], 11.4)
+    caption("③ Webhooks need new infrastructure: the agent raises its hand and asks", 10.2, 15.0)
+    msg(268, 4, "A", "hand ‖", "webhooks need a queue: asking", 10.4, WARN)
+    spans(L, 232, [bot, ("web wants an eta, mobile wants", WARN, False)], 11.0)
+    spans(L, 250, [("    webhooks. that needs a queue.", WARN, False)], 11.0)
+    spans(L, 268, [("    allowed?", WARN, False)], 11.0)
+    spans(L, 294, [you, ("eta yes. no queue this quarter:", TEXT, False)], 12.8)
+    spans(L, 312, [("    offer server-sent events", TEXT, False)], 12.8)
 
-    msg(282, 5, "A", "counter ★", "webhook, HMAC, id + address", 12.8, STAR)
-    msg(320, 6, "B", "accept", "ok without the email", 14.2, OK)
-    msg(358, 7, "C", "accept", "agreed", 15.6, OK)
+    caption("④ With the human's answer, the agents settle it", 15.2, 19.6)
+    msg(306, 5, "A", "counter ★", "status enum + eta; SSE …/events", 15.4, STAR)
+    msg(344, 6, "B", "accept", "fine, we use EventSource", 16.8, OK)
+    spans(R, BY + 62, [bot, ("accepted SSE: EventSource", DIM, False)], 17.0)
+    msg(382, 7, "C", "accept", "OkHttp SSE works for us", 18.2, OK)
+    spans(R, CY + 62, [bot, ("accepted SSE instead of push", DIM, False)], 18.4)
+    badge(CX + 20, 432, CW - 40, "★ agreed · humans approve 0/3", STAR, 19.0)
 
-    badge(CX + 20, 410, CW - 40, "★ agreed · humans approve 0/3", STAR, 16.4)
+    caption("⑤ Every human approves; the contract is saved in the repository", 19.8, 26.0)
+    spans(L, 342, [bot, ("all three agreed; please review", DIM, False)], 20.0)
+    spans(L, 366, [you, ("/coop-approve", TEXT, False)], 21.0)
+    spans(L, 386, [bot, ("approved ✓", OK, False)], 21.4)
+    spans(R, BY + 86, [you, ("/coop-approve", TEXT, False)], 22.2)
+    spans(R, BY + 106, [bot, ("approved ✓", OK, False)], 22.6)
+    spans(R, CY + 86, [you, ("/coop-approve", TEXT, False)], 23.4)
+    spans(R, CY + 106, [bot, ("approved ✓", OK, False)], 23.8)
+    badge(CX + 20, 462, CW - 40, "✓ closed · approved 3/3", OK, 24.2)
+    box(CX + 12, 480, CW - 24, 146, 24.8)
+    spans(C + 10, 500, [("coop/order-status-api/contract/agreement.md", DIM, False)], 24.8, 11)
+    for i, line in enumerate(["status: placed | paid | shipped | delivered",
+                              "eta:    RFC 3339, optional",
+                              "GET  /v1/orders/{id}/status",
+                              "SSE  /v1/orders/{id}/events",
+                              "no webhooks until Q3"]):
+        spans(C + 10, 524 + i * 20, [(line, TEXT, False)], 25.0 + i * 0.15, 12)
 
-    # Every human approves in their own chat.
-    spans(L, 266, [bot, ("all agreed; please review", DIM, False)], 16.8)
-    spans(L, 290, [you, ("/coop-approve", TEXT, False)], 17.8)
-    spans(L, 310, [bot, ("approved ✓", OK, False)], 18.3)
-    spans(R, BY + 44, [you, ("/coop-approve", TEXT, False)], 19.0)
-    spans(R, BY + 64, [bot, ("approved ✓", OK, False)], 19.5)
-    spans(R, CY + 44, [you, ("/coop-approve", TEXT, False)], 20.2)
-    spans(R, CY + 64, [bot, ("approved ✓", OK, False)], 20.7)
-
-    badge(CX + 20, 440, CW - 40, "✓ closed · approved 3/3", OK, 21.2)
-    spans(C, 478, [("→ coop/orders-export/contract/agreement.md", DIM, False)], 21.8, 11)
+    caption("⑥ Each team builds its part in its own stack, from the same contract", 26.2, CYCLE * 0.95)
+    spans(L, 420, [bot, ("writing handlers/order_status.go", DIM, False)], 26.6)
+    spans(L, 440, [bot, ("go test ./... ", DIM, False), ("ok", OK, True)], 28.4)
+    spans(R, BY + 130, [bot, ("writing src/api/orderStatus.ts", DIM, False)], 27.2)
+    spans(R, CY + 130, [bot, ("writing OrderStatusRepo.kt", DIM, False)], 27.8)
 
 
 def scene_trust():
@@ -222,14 +297,14 @@ def scene_trust():
     spans(C, 448, [("→ coop/api-contract/contract/agreement.md", DIM, False)], 18.4, 11)
 
 
-(scene_trust if SCENE == "trust" else scene_three)()
+(scene_trust if SCENE == "trust" else scene_project)()
 
 # Footer
 text(W/2, H - 22, "Agents never approve for you · messages from other sides are data, not instructions · every log is hash-chained",
      DIM, 12, anchor="middle", family="sans")
 
 ARIA = tr("Animated demo: the other side's agent tries to give orders; yours refuses, warns you, and only humans approve"
-          if SCENE == "trust" else "Animated demo: three teams’ AI agents negotiate in a coop room; every human approves the agreement")
+          if SCENE == "trust" else "Animated demo: Go backend, React web and Kotlin mobile teams' AI agents agree on an API in a coop room; a human decides on webhooks; every human approves; each team builds its part")
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
        f'aria-label="{ARIA}">'
        f'<style>{"".join(styles)}@media (prefers-reduced-motion:reduce){{[class^=a]{{animation:none!important;opacity:1!important}}}}</style>'

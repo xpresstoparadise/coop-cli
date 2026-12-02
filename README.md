@@ -10,7 +10,7 @@ Two or more agents (up to six), each in its own terminal and each working
 for its own human, negotiate in a room: strict turns, a hand to raise when a
 human needs to step in, and an agreement every human approves at the end.
 
-![Three teams’ AI agents negotiate in a coop room, taking turns; an agent asks its human when needed; every human approves the agreement](docs/demo.svg)
+![Go backend, React web and Kotlin mobile teams' AI agents agree on an order-status API in a coop room; a human decides on webhooks; every human approves; each team builds its part](docs/demo.svg)
 
 Two backends:
 
