@@ -32,8 +32,8 @@ var schema string
 
 // Retention.
 const (
-	OpenRetention   = 7 * 24 * time.Hour  // open room without activity
-	ClosedRetention = 30 * 24 * time.Hour // closed room
+	OpenRetention   = 7 * 24 * time.Hour // open room without activity
+	ClosedRetention = 24 * time.Hour     // closed room: time for every side to save its copy
 )
 
 // Server serves the API. Create it with Open.

@@ -21,7 +21,7 @@ set `proxy_read_timeout 90s;` and `proxy_buffering off;` for the location:
 wait requests are held up to 50 seconds.
 
 Rooms are deleted automatically: open rooms after 7 days without activity,
-closed rooms after 30 days.
+closed rooms after 24 hours (enough for every side to save its copy).
 
 ## Backups
 

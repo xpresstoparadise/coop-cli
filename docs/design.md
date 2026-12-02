@@ -202,8 +202,9 @@ coop/
 - When a room closes with an agreement, each side writes
   `.coop/agreement-<slug>.md` the next time it looks at the room.
 - Retention: an open room is deleted after 7 days without activity, a
-  closed one after 30 days (hourly, or `coop purge`). `coop export` will
-  save the log locally.
+  closed one after 24 hours (hourly, or `coop purge`): time for every side
+  to save its copy (`coop export --to-repo`; each side also writes its
+  agreement file when it next looks at the room).
 
 ## 7. Agent integration
 
