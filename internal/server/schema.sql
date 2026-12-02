@@ -39,3 +39,11 @@ CREATE TABLE IF NOT EXISTS messages (
   at         TEXT NOT NULL,
   PRIMARY KEY (room_id, seq)
 );
+
+-- Invitations for sides C, D, … of rooms with more than two sides; side B's
+-- stays in rooms.invite_hash.
+CREATE TABLE IF NOT EXISTS invites (
+  hash    TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  side    TEXT NOT NULL
+);

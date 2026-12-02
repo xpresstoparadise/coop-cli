@@ -114,7 +114,7 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 	var resp *api.CreateResponse
 	err := o.spin("opening the room on "+server+"…", func() error {
 		var err error
-		resp, err = serverroom.Create(ctx, server, key, room.Topic, room.TurnBudget)
+		resp, err = serverroom.Create(ctx, server, key, room.Topic, room.TurnBudget, len(room.Sides))
 		return err
 	})
 	if err != nil {
@@ -134,8 +134,19 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 		if code == "" { // an older server: only the link
 			code = resp.Invitation
 		}
+		if len(resp.More) > 0 {
+			o.println(o.u.Dim("side B:"))
+		}
 		o.println(o.u.Invitation(code, resp.Invitation))
-		o.println(o.u.Hint("send it to the other side; then `coop watch` to follow the room"))
+		for _, inv := range resp.More {
+			o.println(o.u.Dim("side " + inv.Side + ":"))
+			o.println(o.u.Invitation(inv.Code, inv.Invitation))
+		}
+		if len(resp.More) > 0 {
+			o.println(o.u.Hint("send each side its own invitation; then `coop watch` to follow the room"))
+		} else {
+			o.println(o.u.Hint("send it to the other side; then `coop watch` to follow the room"))
+		}
 		return nil
 	}
 	fmt.Fprintf(env.Stdout, "opened room %q on %s as side %s\n", room.Topic, server, id.Side)
@@ -146,6 +157,9 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 	fmt.Fprintf(env.Stdout, "they run: coop join '%s'\n", resp.Invitation)
 	if resp.Code != "" {
 		fmt.Fprintf(env.Stdout, "or, with the same server configured: coop join %s\n", resp.Code)
+	}
+	for _, inv := range resp.More {
+		fmt.Fprintf(env.Stdout, "\nside %s gets its own invitation (single use, a secret):\n\n  %s\n\ninvite code for side %s: %s\n", inv.Side, inv.Invitation, inv.Side, inv.Code)
 	}
 	return nil
 }

@@ -121,3 +121,31 @@ func TestMCPOpenAndJoin(t *testing.T) {
 		t.Fatalf("status after join: %+v", r)
 	}
 }
+
+func TestThreeSidesOnServer(t *testing.T) {
+	hs, key := startServer(t)
+	a := &term{t: t, dir: t.TempDir()}
+	out := a.run(0, "open", "--topic", "Shared API", "--sides", "3", "--server", hs.URL, "--key", key)
+	links := regexp.MustCompile(`(?m)^  (\S*/r/\S+)$`).FindAllStringSubmatch(out, -1)
+	if len(links) != 2 {
+		t.Fatalf("want invitations for B and C:\n%s", out)
+	}
+	fix := func(l string) string { return hs.URL + l[strings.Index(l, "/r/"):] }
+	b, c := &term{t: t, dir: t.TempDir()}, &term{t: t, dir: t.TempDir()}
+	mustContain(t, b.run(0, "join", fix(links[0][1])), "as side B")
+	mustContain(t, c.run(0, "join", fix(links[1][1])), "as side C")
+	mustContain(t, (&term{t: t, dir: t.TempDir()}).run(1, "join", fix(links[1][1])), "invalid_invitation")
+
+	a.run(0, "say", "--agent", "--kind", "propose", "--resolution", "REST v2")
+	b.run(0, "say", "--agent", "--kind", "accept", "--re", "1", "ok")
+	mustContain(t, c.run(0, "status"), "turns A 1/20, B 1/20, C 0/20")
+	c.run(0, "say", "--agent", "--kind", "accept", "--re", "1", "ok")
+	for _, tm := range []*term{a, b, c} {
+		tm.tty, tm.in = true, "yes\n"
+	}
+	a.run(0, "approve")
+	b.run(0, "approve")
+	mustContain(t, c.run(0, "status"), "approved by 2 of 3")
+	c.run(0, "approve")
+	mustContain(t, a.run(0, "status"), "closed: approved")
+}

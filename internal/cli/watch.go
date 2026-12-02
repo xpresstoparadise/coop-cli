@@ -282,10 +282,13 @@ func minutes(st *core.State, slug, backend string, log []core.Message) string {
 	r := st.Room
 	fmt.Fprintf(&b, "# Minutes: %s\n\n", r.Topic)
 	fmt.Fprintf(&b, "- Room: `%s` (%s backend)\n", slug, backend)
-	fmt.Fprintf(&b, "- Sides: %s, %s\n", r.Sides[0], r.Sides[1])
+	fmt.Fprintf(&b, "- Sides: %s\n", strings.Join(r.Sides, ", "))
 	fmt.Fprintf(&b, "- Outcome: %s\n", outcome(st))
-	fmt.Fprintf(&b, "- Messages: %d; turns used: %s %d, %s %d of %d\n",
-		len(log), r.Sides[0], st.TurnsUsed[r.Sides[0]], r.Sides[1], st.TurnsUsed[r.Sides[1]], r.TurnBudget)
+	var turns []string
+	for _, side := range r.Sides {
+		turns = append(turns, fmt.Sprintf("%s %d", side, st.TurnsUsed[side]))
+	}
+	fmt.Fprintf(&b, "- Messages: %d; turns used: %s of %d\n", len(log), strings.Join(turns, ", "), r.TurnBudget)
 	if len(log) > 0 {
 		fmt.Fprintf(&b, "- From %s to %s\n", log[0].At.UTC().Format(time.RFC3339), log[len(log)-1].At.UTC().Format(time.RFC3339))
 	}
@@ -297,9 +300,9 @@ func minutes(st *core.State, slug, backend string, log []core.Message) string {
 		fmt.Fprintf(&b, "\n## %s\n\nResolution #%d by side %s", title, st.Resolution, st.ResolutionSide)
 		switch {
 		case st.Closed && st.CloseReason == "approved":
-			b.WriteString(", approved by both sides.\n\n")
+			fmt.Fprintf(&b, ", approved by %s sides.\n\n", every(r))
 		case st.Agreed:
-			fmt.Fprintf(&b, ", agreed by both agents, approved by %d of 2 humans.\n\n", len(st.Approved))
+			fmt.Fprintf(&b, ", agreed by %s agents, approved by %d of %d humans.\n\n", every(r), len(st.Approved), len(r.Sides))
 		default:
 			b.WriteString(", not yet accepted.\n\n")
 		}
@@ -353,4 +356,12 @@ func exportJSON(st *core.State, slug, backend string, log []core.Message) any {
 		out.Log = []core.Message{}
 	}
 	return out
+}
+
+// every is "both" in a room of two, "all N" otherwise.
+func every(r core.Room) string {
+	if len(r.Sides) == 2 {
+		return "both"
+	}
+	return fmt.Sprintf("all %d", len(r.Sides))
 }

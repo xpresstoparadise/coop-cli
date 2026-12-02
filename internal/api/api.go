@@ -58,6 +58,14 @@ const MaxWait = 50
 type CreateRequest struct {
 	Topic      string `json:"topic"`
 	TurnBudget int    `json:"turn_budget,omitempty"`
+	Sides      int    `json:"sides,omitempty"` // 2 (default) to core.MaxSides
+}
+
+// Invite is the single-use invitation for one side.
+type Invite struct {
+	Side       string `json:"side"`
+	Invitation string `json:"invitation"`
+	Code       string `json:"code"`
 }
 
 // Credentials are one side's tokens.
@@ -73,6 +81,8 @@ type CreateResponse struct {
 	Credentials Credentials `json:"credentials"`
 	Invitation  string      `json:"invitation"` // <base>/r/<id>#<code>
 	Code        string      `json:"code"`       // the same secret, short: K3M2X-7XQPA
+	// More: invitations for sides C, D, … in rooms of three or more.
+	More []Invite `json:"more,omitempty"`
 }
 
 type JoinRequest struct {

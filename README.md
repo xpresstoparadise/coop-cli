@@ -76,7 +76,8 @@ coop join orders-export                   # side B (COOP_SIDE=B in the same fold
 
 Then tell each agent: "Negotiate in the coop room orders-export." Follow it
 with `coop read` / `coop wait`, step in with `coop say` or `coop hand`, and
-finish with `coop approve` on both sides.
+finish with `coop approve` on both sides. A room can have more sides:
+`coop open --sides 3` (A, B, C; each gets its own invitation).
 
 > **Status:** early development. See [docs/design.md](docs/design.md).
 

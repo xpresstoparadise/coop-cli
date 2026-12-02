@@ -69,6 +69,11 @@ func Open(path, baseURL string) (*Server, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
+	// Added with rooms of more than two sides (issue #17).
+	if _, err := db.Exec(`ALTER TABLE rooms ADD COLUMN sides INTEGER NOT NULL DEFAULT 2`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, fmt.Errorf("schema: %w", err)
+	}
 	return &Server{db: db, baseURL: strings.TrimRight(baseURL, "/"), now: func() time.Time { return time.Now().UTC() }, hubs: map[string]*hub{}, guards: newGuards(Limits{}), metrics: newMetrics()}, nil
 }
 
@@ -220,14 +225,15 @@ func (s *Server) RunPurge(ctx context.Context, every time.Duration) {
 
 func (s *Server) loadRoom(ctx context.Context, id string) (core.Room, []core.Message, error) {
 	var r core.Room
-	err := s.db.QueryRowContext(ctx, `SELECT topic, turn_budget FROM rooms WHERE id=?`, id).Scan(&r.Topic, &r.TurnBudget)
+	var sides int
+	err := s.db.QueryRowContext(ctx, `SELECT topic, turn_budget, sides FROM rooms WHERE id=?`, id).Scan(&r.Topic, &r.TurnBudget, &sides)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, nil, errNotFound
 	}
 	if err != nil {
 		return r, nil, err
 	}
-	r.Sides = [2]string{"A", "B"}
+	r.Sides = core.SideNames(sides)
 	rows, err := s.db.QueryContext(ctx, `SELECT seq, side, actor, kind, re, resolution, body, at FROM messages WHERE room_id=? ORDER BY seq`, id)
 	if err != nil {
 		return r, nil, err
@@ -387,7 +393,11 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, &core.Error{Code: "bad_request", Msg: "turn_budget must be 0-1000"})
 		return
 	}
-	room := core.NewRoom(req.Topic, req.TurnBudget)
+	if req.Sides != 0 && (req.Sides < 2 || req.Sides > core.MaxSides) {
+		fail(w, &core.Error{Code: "bad_request", Msg: fmt.Sprintf("sides must be 2-%d", core.MaxSides)})
+		return
+	}
+	room := core.NewRoomN(req.Topic, req.TurnBudget, req.Sides)
 	id, code := roomID(), inviteCode()
 	tx, err := s.db.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -396,10 +406,19 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	now := ts(s.now())
-	if _, err := tx.Exec(`INSERT INTO rooms(id, topic, turn_budget, host_key, invite_hash, created_at, active_at) VALUES(?,?,?,?,?,?,?)`,
-		id, room.Topic, room.TurnBudget, keyID, hash(code), now, now); err != nil {
+	if _, err := tx.Exec(`INSERT INTO rooms(id, topic, turn_budget, host_key, invite_hash, created_at, active_at, sides) VALUES(?,?,?,?,?,?,?,?)`,
+		id, room.Topic, room.TurnBudget, keyID, hash(code), now, now, len(room.Sides)); err != nil {
 		fail(w, err)
 		return
+	}
+	var more []api.Invite
+	for _, side := range room.Sides[2:] {
+		c := inviteCode()
+		if _, err := tx.Exec(`INSERT INTO invites(hash, room_id, side) VALUES(?,?,?)`, hash(c), id, side); err != nil {
+			fail(w, err)
+			return
+		}
+		more = append(more, api.Invite{Side: side, Invitation: s.baseURL + "/r/" + id + "#" + api.FormatCode(c), Code: api.FormatCode(c)})
 	}
 	creds, err := s.insertCredentials(tx, id, room.Sides[0])
 	if err != nil {
@@ -414,6 +433,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		RoomID: id, Room: room, Credentials: creds,
 		Invitation: s.baseURL + "/r/" + id + "#" + api.FormatCode(code),
 		Code:       api.FormatCode(code),
+		More:       more,
 	})
 }
 
@@ -438,25 +458,51 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	if id == "" && req.Code != "" {
-		err := tx.QueryRow(`SELECT id FROM rooms WHERE invite_hash IN (?,?)`, hashes...).Scan(&id)
+	side := ""
+	if req.Code != "" {
+		// Sides C, D, …: their own invitations.
+		var room string
+		err := tx.QueryRow(`SELECT room_id, side FROM invites WHERE hash IN (?,?)`, hashes...).Scan(&room, &side)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			fail(w, err)
 			return
 		}
+		if side != "" && (id == "" || id == room) {
+			id = room
+			if _, err := tx.Exec(`DELETE FROM invites WHERE hash IN (?,?)`, hashes...); err != nil {
+				fail(w, err)
+				return
+			}
+			if _, err := tx.Exec(`UPDATE rooms SET active_at=? WHERE id=?`, ts(s.now()), id); err != nil {
+				fail(w, err)
+				return
+			}
+		} else {
+			side = ""
+		}
 	}
-	res, err := tx.Exec(`UPDATE rooms SET invite_hash=NULL, active_at=? WHERE id=? AND invite_hash IN (?,?)`,
-		append([]any{ts(s.now()), id}, hashes...)...)
-	if err != nil {
-		fail(w, err)
-		return
+	if side == "" {
+		if id == "" && req.Code != "" {
+			err := tx.QueryRow(`SELECT id FROM rooms WHERE invite_hash IN (?,?)`, hashes...).Scan(&id)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				fail(w, err)
+				return
+			}
+		}
+		res, err := tx.Exec(`UPDATE rooms SET invite_hash=NULL, active_at=? WHERE id=? AND invite_hash IN (?,?)`,
+			append([]any{ts(s.now()), id}, hashes...)...)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 || req.Code == "" {
+			time.Sleep(500 * time.Millisecond) // slow down guessing
+			fail(w, errInvitation)
+			return
+		}
+		side = "B"
 	}
-	if n, _ := res.RowsAffected(); n == 0 || req.Code == "" {
-		time.Sleep(500 * time.Millisecond) // slow down guessing
-		fail(w, errInvitation)
-		return
-	}
-	creds, err := s.insertCredentials(tx, id, "B")
+	creds, err := s.insertCredentials(tx, id, side)
 	if err != nil {
 		fail(w, err)
 		return

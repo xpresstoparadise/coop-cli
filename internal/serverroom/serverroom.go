@@ -61,11 +61,18 @@ func do(ctx context.Context, method, u, token string, body, out any) error {
 }
 
 // Create opens a room on server with a host key.
-func Create(ctx context.Context, server, hostKey, topic string, budget int) (*api.CreateResponse, error) {
+func Create(ctx context.Context, server, hostKey, topic string, budget, sides int) (*api.CreateResponse, error) {
 	var out api.CreateResponse
-	err := do(ctx, "POST", strings.TrimRight(server, "/")+"/v1/rooms", hostKey, api.CreateRequest{Topic: topic, TurnBudget: budget}, &out)
+	req := api.CreateRequest{Topic: topic, TurnBudget: budget}
+	if sides > 2 {
+		req.Sides = sides
+	}
+	err := do(ctx, "POST", strings.TrimRight(server, "/")+"/v1/rooms", hostKey, req, &out)
 	if err != nil {
 		return nil, err
+	}
+	if sides > 2 && len(out.Room.Sides) != sides {
+		return nil, errors.New("this server does not support rooms of more than two sides yet")
 	}
 	return &out, nil
 }

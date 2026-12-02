@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ import (
 const usage = `coop — rooms for AI agents working in different terminals
 
 Usage:
-  coop open --topic TEXT [--slug NAME] [--turns N] [--remote]
+  coop open --topic TEXT [--slug NAME] [--turns N] [--sides N] [--remote]
                               open a room in coop/<slug>/ as side A
   coop login --server URL [--key KEY]
                               remember your coop server (and host key)
@@ -233,7 +234,7 @@ func newFlags(name string, env *Env, withAgent bool) (*flag.FlagSet, sessionFlag
 	fs.SetOutput(env.Stderr)
 	sf := sessionFlags{
 		room: fs.String("room", "", "room to act in (default: $COOP_ROOM or the active room, see `coop rooms`)"),
-		side: fs.String("side", "", "side to act as (A or B)"),
+		side: fs.String("side", "", "side to act as (A, B, …)"),
 	}
 	if withAgent {
 		sf.agent = fs.Bool("agent", false, "act as the agent, not the human")
@@ -316,6 +317,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	topic := fs.String("topic", "", "what the room is about (required)")
 	slug := fs.String("slug", "", "folder name under coop/ (default: from the topic)")
 	turns := fs.Int("turns", core.DefaultTurnBudget, "agent turns per side before the room pauses")
+	sides := fs.Int("sides", 2, fmt.Sprintf("number of sides, 2-%d (A, B, C, …): the floor goes round, every side must accept and approve", core.MaxSides))
 	remote := fs.Bool("remote", false, "commit, push and pull every message through git")
 	server := fs.String("server", "", "open the room on this coop server (default: from `coop login` or $COOP_SERVER)")
 	hostKey := fs.String("key", "", "host key for the server (default: from `coop login` or $COOP_HOST_KEY)")
@@ -347,7 +349,10 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 		*slug = gitroom.Slugify(*topic)
 	}
 	root := projectRoot(ctx, env.Dir)
-	room := core.NewRoom(*topic, *turns)
+	if *sides < 2 || *sides > core.MaxSides {
+		return fmt.Errorf("--sides must be 2-%d", core.MaxSides)
+	}
+	room := core.NewRoomN(*topic, *turns, *sides)
 	side := room.Sides[0]
 	if local.Exists(root, *slug, side) {
 		return fmt.Errorf("this folder already holds side %s of a room %q: choose another --slug, or `coop leave %s`", side, *slug, *slug)
@@ -450,8 +455,8 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *side != r.Sides[0] && *side != r.Sides[1] {
-		return fmt.Errorf("room %q has sides %s and %s", slug, r.Sides[0], r.Sides[1])
+	if !slices.Contains(r.Sides, *side) {
+		return fmt.Errorf("room %q has sides %s", slug, strings.Join(r.Sides, ", "))
 	}
 	if !*branch {
 		if err := local.EnsureIgnored(root); err != nil {
@@ -700,16 +705,19 @@ func format(m core.Message) string {
 
 func header(st *core.State, id *local.Identity, actor core.Actor) string {
 	r := st.Room
-	s := fmt.Sprintf("room %s (%q) · you: side %s, %s · phase %s · floor %s · turns %s %d/%d, %s %d/%d",
-		id.Slug, r.Topic, id.Side, actor, st.Phase(), st.Floor,
-		r.Sides[0], st.TurnsUsed[r.Sides[0]], r.TurnBudget, r.Sides[1], st.TurnsUsed[r.Sides[1]], r.TurnBudget)
+	var turns []string
+	for _, side := range r.Sides {
+		turns = append(turns, fmt.Sprintf("%s %d/%d", side, st.TurnsUsed[side], r.TurnBudget))
+	}
+	s := fmt.Sprintf("room %s (%q) · you: side %s, %s · phase %s · floor %s · turns %s",
+		id.Slug, r.Topic, id.Side, actor, st.Phase(), st.Floor, strings.Join(turns, ", "))
 	if st.Pause != nil {
 		s += fmt.Sprintf(" · paused (%s by %s %s)", st.Pause.Kind, st.Pause.Side, st.Pause.Actor)
 	}
 	if st.Resolution != 0 {
 		s += fmt.Sprintf(" · resolution #%d by %s", st.Resolution, st.ResolutionSide)
 		if st.Agreed {
-			s += fmt.Sprintf(", agreed, approved by %d of 2", len(st.Approved))
+			s += fmt.Sprintf(", agreed, approved by %d of %d", len(st.Approved), len(r.Sides))
 		}
 	}
 	if st.Closed {
@@ -735,6 +743,8 @@ func hint(st *core.State, side string, actor core.Actor) string {
 		return "next: paused; wait for a human (`coop wait --agent`)"
 	case st.Floor == side:
 		return "next: your turn (`coop say --agent --kind ...`)"
+	case len(st.Room.Sides) > 2:
+		return "next: side " + st.Floor + "'s turn (`coop wait --agent`)"
 	default:
 		return "next: the other side's turn (`coop wait --agent`)"
 	}

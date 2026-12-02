@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -17,7 +18,7 @@ import (
 
 // Genesis is the hash the chain starts from: the room itself.
 func Genesis(r Room) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("coop room v1\n%s\n%s,%s\n%d", r.Topic, r.Sides[0], r.Sides[1], r.TurnBudget)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("coop room v1\n%s\n%s\n%d", r.Topic, strings.Join(r.Sides, ","), r.TurnBudget)))
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 

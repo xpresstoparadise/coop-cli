@@ -50,7 +50,7 @@ func (s *mcpServer) push(ctx context.Context, room string, after int) {
 			continue
 		}
 		for _, m := range fresh {
-			s.notifyChannel(room, m, st)
+			s.notifyChannel(room, sess.id.Side, m, st)
 			after = m.Seq
 		}
 		if st != nil && st.Closed && len(fresh) == 0 {
@@ -79,16 +79,16 @@ func (s *mcpServer) agentSession(ctx context.Context) (*session, error) {
 	return openSession(ctx, env, sessionFlags{side: &side, agent: &agent})
 }
 
-func (s *mcpServer) notifyChannel(room string, m core.Message, st *core.State) {
+func (s *mcpServer) notifyChannel(room, side string, m core.Message, st *core.State) {
 	var b strings.Builder
 	b.WriteString(format(m))
-	if m.Side != s.idSide(st, m) {
+	if m.Side != side {
 		if cue := manipulationCue(m.Body); cue != "" {
 			b.WriteString(cue + "\n")
 		}
 	}
 	if st != nil {
-		b.WriteString(hint(st, s.idSide(st, m), core.Agent))
+		b.WriteString(hint(st, side, core.Agent))
 	}
 	s.send(rpcMsg{Method: "notifications/claude/channel", Params: mustJSON(map[string]any{
 		"content": b.String(),
@@ -96,18 +96,6 @@ func (s *mcpServer) notifyChannel(room string, m core.Message, st *core.State) {
 			"room": room, "seq": strconv.Itoa(m.Seq), "side": m.Side, "actor": string(m.Actor), "kind": string(m.Kind),
 		},
 	})})
-}
-
-// idSide is this agent's side: the configured one, or the side the
-// message is not from (two sides only).
-func (s *mcpServer) idSide(st *core.State, m core.Message) string {
-	if s.side != "" {
-		return s.side
-	}
-	if st != nil {
-		return st.Room.Other(m.Side)
-	}
-	return ""
 }
 
 func sleep(ctx context.Context, d time.Duration) {

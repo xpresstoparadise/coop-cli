@@ -57,28 +57,71 @@ type Message struct {
 
 // Room is the fixed description of a room, set when it is opened.
 type Room struct {
-	Topic      string    `json:"topic"`
-	Sides      [2]string `json:"sides"`
-	TurnBudget int       `json:"turn_budget"`
+	Topic      string   `json:"topic"`
+	Sides      []string `json:"sides"`
+	TurnBudget int      `json:"turn_budget"`
+}
+
+// MaxSides is the most sides a room can have (issue #17).
+const MaxSides = 6
+
+// SideNames returns the names of n sides: A, B, C, …
+func SideNames(n int) []string {
+	if n < 2 {
+		n = 2
+	}
+	if n > MaxSides {
+		n = MaxSides
+	}
+	out := make([]string, n)
+	for i := range out {
+		out[i] = string(rune('A' + i))
+	}
+	return out
 }
 
 // NewRoom returns a two-sided room A/B. A budget of 0 means the default.
-func NewRoom(topic string, budget int) Room {
+func NewRoom(topic string, budget int) Room { return NewRoomN(topic, budget, 2) }
+
+// NewRoomN returns a room with n sides A, B, C, … The floor goes round in
+// that order; a resolution is agreed when every other side accepted it, and
+// the room closes when every side's human approved it.
+func NewRoomN(topic string, budget, n int) Room {
 	if budget <= 0 {
 		budget = DefaultTurnBudget
 	}
-	return Room{Topic: topic, Sides: [2]string{"A", "B"}, TurnBudget: budget}
+	return Room{Topic: topic, Sides: SideNames(n), TurnBudget: budget}
 }
 
-// Other returns the side opposite to side.
+// Other returns the side after side: the opposite one in a room of two.
 func (r Room) Other(side string) string {
-	if side == r.Sides[0] {
-		return r.Sides[1]
+	for i, s := range r.Sides {
+		if s == side {
+			return r.Sides[(i+1)%len(r.Sides)]
+		}
 	}
 	return r.Sides[0]
 }
 
-func (r Room) hasSide(side string) bool { return side == r.Sides[0] || side == r.Sides[1] }
+// Others lists every side but side.
+func (r Room) Others(side string) []string {
+	var out []string
+	for _, s := range r.Sides {
+		if s != side {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (r Room) hasSide(side string) bool {
+	for _, s := range r.Sides {
+		if s == side {
+			return true
+		}
+	}
+	return false
+}
 
 // PauseKind says why the agents are paused.
 type PauseKind string
@@ -114,10 +157,12 @@ type State struct {
 	Pause     *Pause         `json:"pause,omitempty"`
 
 	// Resolution is the seq of the resolution under discussion, 0 if none.
-	Resolution     int             `json:"resolution,omitempty"`
-	ResolutionSide string          `json:"resolution_side,omitempty"`
-	Agreed         bool            `json:"agreed,omitempty"`
-	Approved       map[string]bool `json:"approved,omitempty"`
+	Resolution     int    `json:"resolution,omitempty"`
+	ResolutionSide string `json:"resolution_side,omitempty"`
+	Agreed         bool   `json:"agreed,omitempty"`
+	// Accepted: sides that accepted the resolution (rooms of three or more).
+	Accepted map[string]bool `json:"accepted,omitempty"`
+	Approved map[string]bool `json:"approved,omitempty"`
 
 	Closed      bool   `json:"closed,omitempty"`
 	CloseReason string `json:"close_reason,omitempty"`
@@ -305,7 +350,7 @@ func (s *State) effect(m Message) {
 		s.CloseReason = "closed_by_" + m.Side
 	case Approve:
 		s.Approved[m.Side] = true
-		if s.Approved[s.Room.Sides[0]] && s.Approved[s.Room.Sides[1]] {
+		if len(s.Approved) == len(s.Room.Sides) {
 			s.Closed = true
 			s.CloseReason = "approved"
 		}
@@ -315,7 +360,11 @@ func (s *State) effect(m Message) {
 		}
 	case Accept:
 		if s.Resolution != 0 && m.Re == s.Resolution {
-			s.Agreed = true
+			if s.Accepted == nil {
+				s.Accepted = map[string]bool{}
+			}
+			s.Accepted[m.Side] = true
+			s.Agreed = len(s.Accepted) == len(s.Room.Sides)-1
 		}
 	}
 	if m.Resolution {
@@ -323,6 +372,7 @@ func (s *State) effect(m Message) {
 		s.ResolutionSide = m.Side
 		s.resolutionBody = m.Body
 		s.Agreed = false
+		s.Accepted = nil
 		s.Approved = map[string]bool{}
 	}
 	if usesFloor(m) {
@@ -339,6 +389,7 @@ func (s *State) clearResolution() {
 	s.ResolutionSide = ""
 	s.resolutionBody = ""
 	s.Agreed = false
+	s.Accepted = nil
 	s.Approved = map[string]bool{}
 }
 

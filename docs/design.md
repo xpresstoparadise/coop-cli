@@ -32,8 +32,12 @@ the skill are written once:
 
 ## 3. Room model
 
-- Exactly two sides, `A` and `B` (side is a string in the data model, so
-  more sides stay possible later).
+- Two sides, `A` and `B`, by default; `open --sides N` (up to 6) makes a
+  room of `A`, `B`, `C`, … The floor goes round in that order; a
+  resolution is agreed when every other side has accepted it (a reject
+  from any side clears it), and the room closes when every side's human
+  has approved. On a server each side beyond `B` gets its own single-use
+  invitation; in a git room the others `coop join SLUG --side C`.
 - Each side has one **agent** and one **human**.
 - **Strict turns.** An agent may post only while its side holds the
   **floor**. Posting passes the floor to the other side. Exceptions that do

@@ -81,10 +81,19 @@ func (u *UI) s() lipgloss.Style { return u.r.NewStyle() }
 
 // SideColor is the colour of a side.
 func SideColor(side string) lipgloss.TerminalColor {
-	if side == "B" {
+	switch side {
+	case "A":
+		return colA
+	case "B":
 		return colB
+	case "C":
+		return colOK
+	case "D":
+		return colWarn
+	case "E":
+		return colAccent
 	}
-	return colA
+	return colText
 }
 
 // ActorIcon is the icon of an actor.
@@ -305,8 +314,11 @@ func (u *UI) Header(h Header, width int) string {
 	if !st.Closed && !st.Agreed {
 		line2 += "   " + floor
 	}
-	line3 := u.Side(r.Sides[0]) + " " + u.bar(st.TurnsUsed[r.Sides[0]], r.TurnBudget, r.Sides[0]) +
-		"    " + u.Side(r.Sides[1]) + " " + u.bar(st.TurnsUsed[r.Sides[1]], r.TurnBudget, r.Sides[1])
+	var bars []string
+	for _, side := range r.Sides {
+		bars = append(bars, u.Side(side)+" "+u.bar(st.TurnsUsed[side], r.TurnBudget, side))
+	}
+	line3 := strings.Join(bars, "    ")
 	lines := []string{title, line2, line3}
 	if b := u.Banner(st); b != "" {
 		lines = append(lines, b)
@@ -330,7 +342,7 @@ func (u *UI) Banner(st *core.State) string {
 	case st.Pause != nil:
 		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("✋", "!")+" paused: hand raised by %s %s", st.Pause.Side, st.Pause.Actor))
 	case st.Agreed:
-		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("★", "*")+" resolution #%d agreed — humans approve: %d of 2", st.Resolution, len(st.Approved)))
+		return u.s().Foreground(colWarn).Bold(true).Render(fmt.Sprintf(ic("★", "*")+" resolution #%d agreed — humans approve: %d of %d", st.Resolution, len(st.Approved), len(st.Room.Sides)))
 	case st.Resolution != 0:
 		return u.s().Foreground(colWarn).Render(fmt.Sprintf(ic("★", "*")+" resolution #%d by %s on the table", st.Resolution, st.ResolutionSide))
 	}

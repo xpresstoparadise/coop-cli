@@ -64,6 +64,7 @@ func mcpTools(maxWait int) []tool {
 			InputSchema: obj(map[string]any{
 				"topic":  map[string]any{"type": "string", "description": "what the room is about"},
 				"turns":  map[string]any{"type": "integer", "minimum": 1, "maximum": 1000, "description": "agent turns per side (default 20)"},
+				"sides":  map[string]any{"type": "integer", "minimum": 2, "maximum": 6, "description": "number of sides A, B, C, … (default 2); only when your human asks for more; each other side gets its own invite code"},
 				"git":    map[string]any{"type": "boolean", "description": "open a git room in this repository even if a server is configured; only when your human asks for one"},
 				"branch": map[string]any{"type": "boolean", "description": "a git room on its own branch coop/<slug> of origin, without touching the checkout; only when your human asks"},
 			}, "topic"),
@@ -72,6 +73,9 @@ func mcpTools(maxWait int) []tool {
 				args := []string{"open", "--topic", str(a["topic"])}
 				if n := num(a["turns"]); n > 0 {
 					args = append(args, "--turns", strconv.Itoa(n))
+				}
+				if n := num(a["sides"]); n > 2 {
+					args = append(args, "--sides", strconv.Itoa(n))
 				}
 				if b, _ := a["git"].(bool); b {
 					args = append(args, "--git")

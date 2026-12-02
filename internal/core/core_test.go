@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -190,5 +191,60 @@ func TestReplay(t *testing.T) {
 	log[1].Seq = 7
 	if _, err := Replay(s.Room, log); err == nil {
 		t.Fatal("replay must reject a gap in seq")
+	}
+}
+
+func TestThreeSides(t *testing.T) {
+	r := NewRoomN("Shared API", 10, 3)
+	if strings.Join(r.Sides, "") != "ABC" {
+		t.Fatal(r.Sides)
+	}
+	s := NewState(r)
+	post := func(side string, actor Actor, k Kind, re int, res bool) error {
+		_, err := s.Apply(Message{Side: side, Actor: actor, Kind: k, Re: re, Resolution: res, Body: "x"})
+		return err
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(post("A", Agent, Propose, 0, true)) // #1
+	if s.Floor != "B" {
+		t.Fatal(s.Floor)
+	}
+	if post("C", Agent, Accept, 1, false) != ErrNotYourTurn {
+		t.Fatal("C out of turn")
+	}
+	must(post("B", Agent, Accept, 1, false)) // #2
+	if s.Agreed || s.Floor != "C" {
+		t.Fatalf("agreed with one of two: %+v", s)
+	}
+	must(post("C", Agent, Accept, 1, false)) // #3
+	if !s.Agreed {
+		t.Fatal("not agreed")
+	}
+	for _, side := range []string{"A", "B"} {
+		must(post(side, Human, Approve, 1, false))
+	}
+	if s.Closed {
+		t.Fatal("closed before C approved")
+	}
+	must(post("C", Human, Approve, 1, false))
+	if !s.Closed || s.CloseReason != "approved" {
+		t.Fatal(s.CloseReason)
+	}
+	// A rejection by any side clears the resolution.
+	s = NewState(r)
+	must(post("A", Agent, Propose, 0, true))
+	must(post("B", Agent, Accept, 1, false))
+	must(post("C", Agent, Reject, 1, false))
+	if s.Resolution != 0 || s.Accepted != nil || s.Floor != "A" {
+		t.Fatalf("%+v", s)
+	}
+	// The chain of a two-sided room is unchanged.
+	if Genesis(NewRoom("t", 5)) != Genesis(Room{Topic: "t", Sides: []string{"A", "B"}, TurnBudget: 5}) {
+		t.Fatal("genesis")
 	}
 }
