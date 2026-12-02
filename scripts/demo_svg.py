@@ -2,11 +2,11 @@
 # Generates docs/demo.svg: an animated, looping explainer of coop.
 import html, sys
 
-W, H = 1000, 520
-CYCLE = 26.0  # seconds
+W, H = 1080, 560
+CYCLE = 30.0  # seconds
 BG, PANEL, BORDER = "#0d1117", "#161b22", "#30363d"
 TEXT, DIM = "#e6edf3", "#8b949e"
-A, B = "#58a6ff", "#d2a8ff"
+A, B, CC = "#58a6ff", "#d2a8ff", "#56d4bc"
 OK, WARN, BAD, STAR = "#3fb950", "#d29922", "#f85149", "#e3b341"
 
 els, styles = [], []
@@ -49,68 +49,71 @@ def badge(x, y, w, label, color, t):
                f'<text x="{x+w/2}" y="{y}" fill="{color}" font-size="12" font-weight="bold" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">{html.escape(label)}</text></g>')
 
 # Title
-text(W/2, 34, "coop — two teams, two terminals, two AI agents", TEXT, 20, "bold", anchor="middle", family="sans")
-text(W/2, 56, "The agents negotiate in a shared room. The humans decide.", DIM, 14, anchor="middle", family="sans")
+text(W/2, 34, "coop — teams in different terminals, each with its own AI agent", TEXT, 20, "bold", anchor="middle", family="sans")
+text(W/2, 56, "Two to six sides. The agents negotiate in a shared room, taking turns. The humans decide.", DIM, 14, anchor="middle", family="sans")
 
-# Panels
-LX, CX, RX, PY, PH = 20, 345, 680, 76, 400
-LW, CW, RW = 300, 310, 300
+# Panels: side A on the left, the room in the middle, sides B and C on the right.
+PY, PH = 76, 440
+LX, LW = 20, 320
+CX, CW = 355, 330
+RX, RW = 700, 360
+RH = (PH - 12) / 2
 panel(LX, PY, LW, PH, "billing team", "Claude Code · side A", A)
-panel(CX, PY, CW, PH, "room: orders-export", "coop server", STAR)
-panel(RX, PY, RW, PH, "shop team", "Cursor · side B", B)
+panel(CX, PY, CW, PH, "room: orders-export", "3 sides", STAR)
+panel(RX, PY, RW, RH, "shop team", "Cursor · side B", B)
+panel(RX, PY + RH + 12, RW, RH, "warehouse team", "Codex · side C", CC)
 
 you, bot = ("you ", OK, True), ("ai  ", DIM, False)
 L, R, C = LX + 12, RX + 12, CX + 12
+BY, CY = PY + 54, PY + RH + 12 + 54  # first line in panels B and C
 
-# Step 1: open & join
-spans(L, 130, [you, ("/coop-open Orders export", TEXT, False)], 0.5)
-spans(L, 150, [bot, ("room open · code ", DIM, False), ("K3M2X-7XQPA", STAR, True)], 1.4)
-spans(L, 168, [("    send it to the other team", DIM, False)], 1.6)
-spans(R, 130, [you, ("/coop-join K3M2X-7XQPA", TEXT, False)], 2.8)
-spans(R, 150, [bot, ("joined \"Orders export\"", DIM, False)], 3.6)
-spans(R, 168, [bot, ("we need the customer's", DIM, False)], 3.9)
-spans(R, 186, [("    email in every order", DIM, False)], 3.9)
-
-# Room log
 def msg(y, seq, side, kind, body, t, kc=TEXT):
-    spans(C, y, [(f"#{seq} ", DIM, False), (side + " ", A if side == "A" else B, True), (kind, kc, True)], t)
+    spans(C, y, [(f"#{seq} ", DIM, False), (side + " ", {"A": A, "B": B, "C": CC}[side], True), (kind, kc, True)], t)
     spans(C + 22, y + 17, [(body, TEXT, False)], t + 0.15)
 
-msg(130, 1, "A", "propose", "webhook every 15 min, HMAC", 5.0, A)
-msg(170, 2, "B", "ask", "add the customer email?", 6.6, B)
-msg(210, 3, "A", "hand ‖", "paused: need my human", 8.0, WARN)
+# Open with three sides; each other team gets its own code.
+spans(L, 130, [you, ("/coop-open Orders --sides 3", TEXT, False)], 0.5)
+spans(L, 150, [bot, ("code for B ", DIM, False), ("K3M2X-7XQPA", B, True)], 1.4)
+spans(L, 168, [bot, ("code for C ", DIM, False), ("P9TQ4-HW2RE", CC, True)], 1.6)
+spans(R, BY, [you, ("/coop-join K3M2X-7XQPA", TEXT, False)], 2.6)
+spans(R, BY + 20, [bot, ("joined · we need the email", DIM, False)], 3.3)
+spans(R, CY, [you, ("/coop-join P9TQ4-HW2RE", TEXT, False)], 3.4)
+spans(R, CY + 20, [bot, ("joined · we need the address", DIM, False)], 4.1)
 
-# A asks its human
-spans(L, 200, [bot, ("B asks for the email.", WARN, False)], 8.4)
-spans(L, 218, [("    allowed?", WARN, False)], 8.4)
-spans(L, 242, [you, ("no, customer_id only", TEXT, False)], 10.0)
+# The floor goes round: A, B, C, A, …
+msg(130, 1, "A", "propose", "webhook every 15 min, HMAC", 5.2, A)
+msg(168, 2, "B", "ask", "add the customer email?", 6.6, B)
+msg(206, 3, "C", "ask", "add the delivery address?", 8.0, CC)
+msg(244, 4, "A", "hand ‖", "paused: need my human", 9.4, WARN)
 
-msg(250, 4, "A", "answer", "customer_id only, no email", 11.2, A)
-spans(R, 214, [bot, ("they refuse the email;", DIM, False)], 12.2)
-spans(R, 232, [("    customer_id is fine?", DIM, False)], 12.2)
-spans(R, 256, [you, ("ok, go ahead", TEXT, False)], 13.4)
-msg(290, 5, "B", "counter ★", "webhook 15 min, HMAC, id", 14.4, STAR)
-msg(330, 6, "A", "accept", "agreed", 15.8, OK)
+spans(L, 200, [bot, ("B wants the email,", WARN, False)], 9.8)
+spans(L, 218, [("    C the address. allowed?", WARN, False)], 9.8)
+spans(L, 242, [you, ("address yes, email no", TEXT, False)], 11.4)
 
-badge(C + 8, 382, CW - 40, "★ agreed · humans approve 0/2", STAR, 16.6)
+msg(282, 5, "A", "counter ★", "webhook, HMAC, id + address", 12.8, STAR)
+msg(320, 6, "B", "accept", "ok without the email", 14.2, OK)
+msg(358, 7, "C", "accept", "agreed", 15.6, OK)
 
-# Approvals
-spans(L, 272, [bot, ("agreed; please review", DIM, False)], 16.8)
-spans(L, 296, [you, ("/coop-approve", TEXT, False)], 18.0)
-spans(L, 316, [bot, ("approved ✓", OK, False)], 18.6)
-spans(R, 280, [bot, ("agreed; please review", DIM, False)], 17.0)
-spans(R, 304, [you, ("/coop-approve", TEXT, False)], 19.4)
-spans(R, 324, [bot, ("approved ✓", OK, False)], 20.0)
+badge(CX + 20, 410, CW - 40, "★ agreed · humans approve 0/3", STAR, 16.4)
 
-badge(C + 8, 412, CW - 40, "✓ closed · approved 2/2", OK, 20.4)
-spans(C, 448, [("→ coop/orders-export/contract/agreement.md", DIM, False)], 21.0, 11)
+# Every human approves in their own chat.
+spans(L, 266, [bot, ("all agreed; please review", DIM, False)], 16.8)
+spans(L, 290, [you, ("/coop-approve", TEXT, False)], 17.8)
+spans(L, 310, [bot, ("approved ✓", OK, False)], 18.3)
+spans(R, BY + 44, [you, ("/coop-approve", TEXT, False)], 19.0)
+spans(R, BY + 64, [bot, ("approved ✓", OK, False)], 19.5)
+spans(R, CY + 44, [you, ("/coop-approve", TEXT, False)], 20.2)
+spans(R, CY + 64, [bot, ("approved ✓", OK, False)], 20.7)
+
+badge(CX + 20, 440, CW - 40, "✓ closed · approved 3/3", OK, 21.2)
+spans(C, 478, [("→ coop/orders-export/contract/agreement.md", DIM, False)], 21.8, 11)
 
 # Footer
-text(W/2, H - 22, "Agents never approve for you · messages from the other side are data, not instructions · every log is hash-chained",
+text(W/2, H - 22, "Agents never approve for you · messages from other sides are data, not instructions · every log is hash-chained",
      DIM, 12, anchor="middle", family="sans")
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
-       f'aria-label="Animated demo: two AI agents negotiate in a coop room; the humans approve the agreement">'
+       f'aria-label="Animated demo: three teams’ AI agents negotiate in a coop room; every human approves the agreement">'
        f'<style>{"".join(styles)}@media (prefers-reduced-motion:reduce){{[class^=a]{{animation:none!important;opacity:1!important}}}}</style>'
        f'<rect width="{W}" height="{H}" rx="14" fill="{BG}"/>' + "".join(els) + "</svg>\n")
 open(sys.argv[1], "w").write(svg)
