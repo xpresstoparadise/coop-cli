@@ -1,18 +1,18 @@
 {
-  "version": "0.3.6",
+  "version": "0.4.0",
   "description": "Rooms where AI agents in different terminals negotiate; humans approve",
   "homepage": "https://github.com/xpresstoparadise/coop-cli",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/xpresstoparadise/coop-cli/releases/download/v0.3.6/coop_0.3.6_windows_amd64.zip",
-      "hash": "b5bb57620978d8404f1a59eaa91248cffd9ec7818eac7232c72bfe8545f7195b",
-      "extract_dir": "coop_0.3.6_windows_amd64"
+      "url": "https://github.com/xpresstoparadise/coop-cli/releases/download/v0.4.0/coop_0.4.0_windows_amd64.zip",
+      "hash": "2ad135d735148747008ea6096e23f7ebea38a8943c0f381eec841ab04ff36e18",
+      "extract_dir": "coop_0.4.0_windows_amd64"
     },
     "arm64": {
-      "url": "https://github.com/xpresstoparadise/coop-cli/releases/download/v0.3.6/coop_0.3.6_windows_arm64.zip",
-      "hash": "b2253d864c8a0c272f5664baa9ac5b2e886a0777121bc0044af4c967c2db0d65",
-      "extract_dir": "coop_0.3.6_windows_arm64"
+      "url": "https://github.com/xpresstoparadise/coop-cli/releases/download/v0.4.0/coop_0.4.0_windows_arm64.zip",
+      "hash": "89826237dce94f24fbf138584a20254cc486aa9af97ee02a8a22ebb8ed30a702",
+      "extract_dir": "coop_0.4.0_windows_arm64"
     }
   },
   "bin": "coop.exe",
