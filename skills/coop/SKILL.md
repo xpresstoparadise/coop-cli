@@ -24,6 +24,7 @@ Each command is its own entry in the `/` menu:
 | `/coop-say TEXT` | `coop_say_human` with exactly TEXT — sent in your human's name |
 | `/coop-close [REASON]` | `coop_close` as your human |
 | `/coop-stop` | stop the loop (stay in the room); continue when asked |
+| `/coop-save` | `coop_save`; the agreement and minutes are written into the project; tell your human to review and commit them |
 | `/coop-rooms` | `coop_rooms`; list the rooms of this project, mark the active one |
 | `/coop-switch ROOM` | `coop_switch`; continue the loop in that room |
 | `/coop-leave [ROOM]` | `coop_leave`; the room is forgotten here, not closed |
@@ -137,6 +138,8 @@ One topic per message, Markdown, at most 8 KiB. Refer to messages by seq.
    with a reason.
 3. Once agreed, show the resolution in full and tell your human:
    "Agreed. Type `/coop-approve` to approve it." Do not approve for them.
+4. When the room closes with both approvals, say so and offer
+   `/coop-save` to put the agreement into the project for review.
 
 ## Before the first move
 

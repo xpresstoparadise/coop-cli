@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/xpresstoparadise/coop-cli/internal/core"
+	"github.com/xpresstoparadise/coop-cli/internal/gitroom"
 	"github.com/xpresstoparadise/coop-cli/internal/ui"
 )
 
@@ -184,6 +187,7 @@ func cmdExport(ctx context.Context, env *Env, args []string) error {
 	fs, sf := newFlags("export", env, false)
 	format := fs.String("format", "md", "md or json")
 	out := fs.String("o", "", "write to this file instead of stdout")
+	toRepo := fs.Bool("to-repo", false, "write coop/<room>/contract/agreement.md and minutes.md into the project, to commit and review")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -194,6 +198,9 @@ func cmdExport(ctx context.Context, env *Env, args []string) error {
 	_, log, st, err := s.load(ctx)
 	if err != nil {
 		return err
+	}
+	if *toRepo {
+		return exportToRepo(env, s, st, log)
 	}
 	var data []byte
 	switch *format {
@@ -221,6 +228,38 @@ func cmdExport(ctx context.Context, env *Env, args []string) error {
 	} else {
 		fmt.Fprintf(env.Stdout, "exported %d messages to %s\n", len(log), *out)
 	}
+	return nil
+}
+
+// exportToRepo writes the agreement and the minutes into the project, as
+// the git backend keeps them, so that the decision of a server room can be
+// committed and reviewed in a pull request (issue #14).
+func exportToRepo(env *Env, s *session, st *core.State, log []core.Message) error {
+	dir := filepath.Join(s.root, "coop", s.id.Slug)
+	files := map[string][]byte{filepath.Join(dir, "minutes.md"): []byte(minutes(st, s.id.Slug, s.id.Backend, log))}
+	if st.Closed && st.CloseReason == "approved" {
+		files[filepath.Join(dir, "contract", "agreement.md")] = gitroom.Agreement(st)
+	}
+	var names []string
+	for p, data := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(s.root, p)
+		names = append(names, filepath.ToSlash(rel))
+	}
+	sort.Strings(names)
+	o := newOut(env, core.Human)
+	for _, n := range names {
+		o.say("wrote "+n, o.u.OK("wrote "+o.u.Accent(n)))
+	}
+	if len(files) == 1 {
+		o.say("no agreement yet: the room has not closed with both approvals", o.u.Warn("no agreement yet: the room has not closed with both approvals"))
+	}
+	o.say("next: review and commit them", o.u.Hint("review and commit them"))
 	return nil
 }
 

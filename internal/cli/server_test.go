@@ -2,6 +2,7 @@ package cli
 
 import (
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -48,6 +49,16 @@ func TestFullRoomOnServer(t *testing.T) {
 	mustContain(t, other.run(1, "join", inv), "invalid_invitation")
 
 	negotiate(t, tm, filepath.Join(dir, ".coop", "agreement-orders-export.md"))
+
+	// Issue #14: the agreement and minutes go into the project on request.
+	mustContain(t, tm.run(0, "export", "--to-repo", "--side", "A"), "wrote coop/orders-export/contract/agreement.md")
+	agreement, err := os.ReadFile(filepath.Join(dir, "coop", "orders-export", "contract", "agreement.md"))
+	if err != nil || !strings.Contains(string(agreement), "# Agreement: Orders export") {
+		t.Fatalf("agreement in repo: %v\n%s", err, agreement)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "coop", "orders-export", "minutes.md")); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A wait that runs out of time must report "nothing new", not an error,

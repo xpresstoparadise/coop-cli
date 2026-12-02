@@ -53,8 +53,9 @@ Usage:
   coop approve                approve the agreed resolution (asks on a TTY)
   coop close [REASON]         close the room
   coop watch [--last 20]      follow the room live; type h/r/s/q to act
-  coop export [--format md|json] [-o FILE]
-                              minutes of the room
+  coop export [--format md|json] [-o FILE] [--to-repo]
+                              minutes of the room; --to-repo writes the
+                              agreement and minutes into coop/<room>/
   coop setup AGENT...|all [--command PATH]
                               connect an agent to coop in this project:
                               claude, cursor, codex, gemini, opencode,

@@ -109,7 +109,7 @@ func TestMCP(t *testing.T) {
 
 	a.send("tools/list", nil)
 	list := string(a.recv().Result)
-	for _, name := range []string{"coop_open", "coop_join", "coop_status", "coop_read", "coop_say", "coop_wait", "coop_hand", "coop_rooms", "coop_switch", "coop_leave"} {
+	for _, name := range []string{"coop_open", "coop_join", "coop_status", "coop_read", "coop_say", "coop_wait", "coop_hand", "coop_rooms", "coop_switch", "coop_leave", "coop_save"} {
 		if !strings.Contains(list, `"`+name+`"`) {
 			t.Fatalf("tools/list misses %s", name)
 		}

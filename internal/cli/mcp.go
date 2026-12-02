@@ -91,6 +91,14 @@ func mcpTools(maxWait int) []tool {
 			},
 		},
 		{
+			Name: "coop_save",
+			Description: "Write the room's agreement (once both humans approved) and minutes into the project, " +
+				"as coop/<room>/contract/agreement.md and coop/<room>/minutes.md, for your human to review and commit. Only when your human asks.",
+			InputSchema: obj(map[string]any{}),
+			setup:       true,
+			run:         func(context.Context, map[string]any) []string { return []string{"export", "--to-repo"} },
+		},
+		{
 			Name:        "coop_rooms",
 			Description: "List the rooms of this project folder with their state; the active one is marked. Tools act on the active room.",
 			InputSchema: obj(map[string]any{}),
