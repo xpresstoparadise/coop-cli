@@ -65,9 +65,12 @@ Usage:
 
 Server (run by the admin):
   coop serve [--db coop.db] [--addr 127.0.0.1:8470] [--base-url URL]
+             [--metrics-addr 127.0.0.1:9470]
   coop key add --name NAME    issue a host key (printed once)
   coop key list | coop key revoke ID
   coop purge                  delete rooms past retention (serve does it hourly)
+  coop backup --to FILE | --dir FOLDER [--keep 14]
+                              copy the database safely while serve runs
 
   coop version
 
@@ -158,7 +161,7 @@ func init() {
 		"wait": cmdWait, "say": cmdSay, "hand": cmdHand, "resume": cmdResume,
 		"approve": cmdApprove, "close": cmdClose, "mcp": cmdMCP, "setup": cmdSetup, "login": cmdLogin,
 		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "switch": cmdSwitch, "leave": cmdLeave,
-		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge,
+		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge, "backup": cmdBackup,
 	}
 }
 

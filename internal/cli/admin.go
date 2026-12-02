@@ -33,6 +33,7 @@ func cmdServe(ctx context.Context, env *Env, args []string) error {
 	db := dbFlag(fs)
 	addr := fs.String("addr", "127.0.0.1:8470", "listen address")
 	base := fs.String("base-url", os.Getenv("COOP_BASE_URL"), "public URL used in invitations, e.g. https://coop.example.org ($COOP_BASE_URL)")
+	metricsAddr := fs.String("metrics-addr", os.Getenv("COOP_METRICS_ADDR"), "serve Prometheus metrics on this private address, e.g. 127.0.0.1:9470 ($COOP_METRICS_ADDR)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -50,6 +51,19 @@ func cmdServe(ctx context.Context, env *Env, args []string) error {
 	}
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.RunPurge(ctx, time.Hour)
+	go srv.RunSweep(ctx, 10*time.Minute)
+	if *metricsAddr != "" {
+		mln, err := net.Listen("tcp", *metricsAddr)
+		if err != nil {
+			return err
+		}
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", srv.MetricsHandler())
+		ms := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		go ms.Serve(mln)
+		defer ms.Close()
+		log.Printf("metrics on http://%s/metrics", mln.Addr())
+	}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -132,6 +146,38 @@ func cmdPurge(ctx context.Context, env *Env, args []string) error {
 		return err
 	}
 	fmt.Fprintf(env.Stdout, "deleted %d rooms\n", n)
+	return nil
+}
+
+// cmdBackup writes a consistent copy of the server database while it runs.
+func cmdBackup(ctx context.Context, env *Env, args []string) error {
+	fs := flag.NewFlagSet("coop backup", flag.ContinueOnError)
+	fs.SetOutput(env.Stderr)
+	db := dbFlag(fs)
+	to := fs.String("to", "", "write the copy to this file")
+	dir := fs.String("dir", "", "write coop-<time>.db into this folder and rotate")
+	keep := fs.Int("keep", 14, "with --dir: copies to keep")
+	if err := parse(fs, args); err != nil {
+		return err
+	}
+	if (*to == "") == (*dir == "") {
+		return errors.New("say where: coop backup --to FILE, or --dir FOLDER [--keep N]")
+	}
+	srv, err := server.Open(*db, "")
+	if err != nil {
+		return err
+	}
+	defer srv.Close()
+	p := *to
+	if *dir != "" {
+		p, err = srv.BackupRotate(ctx, *dir, *keep)
+	} else {
+		err = srv.Backup(ctx, p)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(env.Stdout, "backup written to %s\n", p)
 	return nil
 }
 

@@ -44,6 +44,9 @@ type Server struct {
 
 	mu   sync.Mutex
 	hubs map[string]*hub
+
+	guards  *guards
+	metrics *metrics
 }
 
 // hub serialises posts to one room and wakes its waiters.
@@ -66,7 +69,7 @@ func Open(path, baseURL string) (*Server, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	return &Server{db: db, baseURL: strings.TrimRight(baseURL, "/"), now: func() time.Time { return time.Now().UTC() }, hubs: map[string]*hub{}}, nil
+	return &Server{db: db, baseURL: strings.TrimRight(baseURL, "/"), now: func() time.Time { return time.Now().UTC() }, hubs: map[string]*hub{}, guards: newGuards(Limits{}), metrics: newMetrics()}, nil
 }
 
 // Close closes the database.
@@ -275,6 +278,8 @@ func status(code string) int {
 		return http.StatusRequestEntityTooLarge
 	case "paused":
 		return http.StatusLocked
+	case "rate_limited":
+		return http.StatusTooManyRequests
 	}
 	return http.StatusConflict
 }
@@ -339,12 +344,12 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /r/{id}", s.invitationPage)
-	mux.HandleFunc("POST /v1/rooms", s.create)
-	mux.HandleFunc("POST /v1/rooms/{id}/join", s.join)
-	mux.HandleFunc("POST /v1/join", s.join)
-	mux.HandleFunc("GET /v1/rooms/{id}", s.get)
-	mux.HandleFunc("POST /v1/rooms/{id}/messages", s.post)
-	mux.HandleFunc("GET /v1/rooms/{id}/wait", s.wait)
+	mux.HandleFunc("POST /v1/rooms", s.count("create", s.create))
+	mux.HandleFunc("POST /v1/rooms/{id}/join", s.count("join", s.join))
+	mux.HandleFunc("POST /v1/join", s.count("join", s.join))
+	mux.HandleFunc("GET /v1/rooms/{id}", s.count("get", s.get))
+	mux.HandleFunc("POST /v1/rooms/{id}/messages", s.count("post", s.post))
+	mux.HandleFunc("GET /v1/rooms/{id}/wait", s.count("wait", s.wait))
 	return mux
 }
 
@@ -363,6 +368,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		fail(w, err)
+		return
+	}
+	if !s.limit(w, s.guards.create, "create", strconv.FormatInt(keyID, 10)) {
 		return
 	}
 	var req api.CreateRequest
@@ -412,6 +420,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 // join claims an invitation: with the room in the path (invitation link)
 // or by the code alone (POST /v1/join).
 func (s *Server) join(w http.ResponseWriter, r *http.Request) {
+	if !s.limit(w, s.guards.join, "join", clientIP(r)) {
+		return
+	}
 	id := r.PathValue("id")
 	var req api.JoinRequest
 	if err := decode(w, r, &req); err != nil {
@@ -487,6 +498,9 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	if !s.limit(w, s.guards.post, "post", hash(bearer(r))) {
+		return
+	}
 	var req api.PostRequest
 	if err := decode(w, r, &req); err != nil {
 		fail(w, err)
@@ -555,6 +569,8 @@ func (s *Server) wait(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
+	s.metrics.waiting.Add(1)
+	defer s.metrics.waiting.Add(-1)
 	h := s.hub(id)
 	for {
 		signal := h.signal() // before reading, so no message is missed

@@ -1,0 +1,14 @@
+[Unit]
+Description=coop database backup
+
+[Service]
+Type=oneshot
+User=coop
+Group=coop
+EnvironmentFile=/etc/coop/coop.env
+ExecStart=/usr/local/bin/coop backup --dir /var/lib/coop/backups --keep 14
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/coop

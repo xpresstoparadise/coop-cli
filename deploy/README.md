@@ -21,8 +21,41 @@ set `proxy_read_timeout 90s;` and `proxy_buffering off;` for the location:
 wait requests are held up to 50 seconds.
 
 Rooms are deleted automatically: open rooms after 7 days without activity,
-closed rooms after 30 days. Back up `/var/lib/coop/coop.db` with
-`sqlite3 coop.db ".backup coop-backup.db"`.
+closed rooms after 30 days.
+
+## Backups
+
+`coop backup` copies the database consistently while the server runs
+(SQLite `VACUUM INTO`). A daily timer keeps 14 copies in
+`/var/lib/coop/backups`:
+
+```sh
+sudo install -m 0644 deploy/coop-backup.service deploy/coop-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now coop-backup.timer
+sudo systemctl start coop-backup     # one now, to check
+```
+
+Restore: stop coop, copy a backup over `/var/lib/coop/coop.db` (remove
+`coop.db-wal` and `coop.db-shm`), start coop. Copy backups off the machine
+as well.
+
+## Limits and metrics
+
+Built in, per client address (from Caddy's `X-Forwarded-For` when the
+proxy runs on the same machine): 10 join attempts a minute — invite codes
+are 50 bits, so guessing stays hopeless. Per host key: 30 new rooms an
+hour. Per room token: 60 messages a minute. Over a limit the server
+answers `429` with `Retry-After`.
+
+Prometheus metrics (rooms, messages, waits, responses by route and status,
+refusals by limit) on a private address only:
+
+```sh
+# /etc/coop/coop.env
+COOP_METRICS_ADDR=127.0.0.1:9470
+```
+
+then `curl -s 127.0.0.1:9470/metrics`. Do not proxy it through Caddy.
 
 Users then run:
 
