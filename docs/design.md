@@ -153,6 +153,14 @@ coop/
   file and retries. Commits go to the current branch and its upstream;
   syncing is `git pull --rebase --autostash`. A separate `--branch` is
   deferred: it needs commits built without touching the working tree.
+- **Branch mode** (`--branch`): the room lives on its own branch
+  `coop/<slug>` of origin and is never checked out. Its files are cached in
+  `.coop/git/<slug>/`; each message is committed with plumbing (a temporary
+  index, `hash-object`, `write-tree`, `commit-tree`) on top of the fetched
+  branch and pushed; a rejected push drops the file, refetches and
+  renumbers. The user's working tree, index and current branch are never
+  touched (`.coop/` goes to `.git/info/exclude`). `--remote`, which commits
+  on the current branch and pulls with rebase, stays for simple setups.
 - Writers on one machine are serialised by a lock file
   `coop/<topic>/.lock` (git-ignored).
 - The local identity is `.coop/rooms/<slug>/<side>.json` (git-ignored):

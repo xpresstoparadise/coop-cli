@@ -62,9 +62,10 @@ func mcpTools(maxWait int) []tool {
 				"Returns an invite code to give to your human, who passes it to the other side. Only when your human asks you to open a room. " +
 				"With git=true the room is a folder in this repository's coop/ instead; the other side joins it by its name (slug).",
 			InputSchema: obj(map[string]any{
-				"topic": map[string]any{"type": "string", "description": "what the room is about"},
-				"turns": map[string]any{"type": "integer", "minimum": 1, "maximum": 1000, "description": "agent turns per side (default 20)"},
-				"git":   map[string]any{"type": "boolean", "description": "open a git room in this repository even if a server is configured; only when your human asks for one"},
+				"topic":  map[string]any{"type": "string", "description": "what the room is about"},
+				"turns":  map[string]any{"type": "integer", "minimum": 1, "maximum": 1000, "description": "agent turns per side (default 20)"},
+				"git":    map[string]any{"type": "boolean", "description": "open a git room in this repository even if a server is configured; only when your human asks for one"},
+				"branch": map[string]any{"type": "boolean", "description": "a git room on its own branch coop/<slug> of origin, without touching the checkout; only when your human asks"},
 			}, "topic"),
 			setup: true,
 			run: func(_ context.Context, a map[string]any) []string {
@@ -74,6 +75,9 @@ func mcpTools(maxWait int) []tool {
 				}
 				if b, _ := a["git"].(bool); b {
 					args = append(args, "--git")
+				}
+				if b, _ := a["branch"].(bool); b {
+					args = append(args, "--branch")
 				}
 				return args
 			},

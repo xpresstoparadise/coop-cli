@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ type Identity struct {
 	Slug    string `json:"slug"`
 	Side    string `json:"side"`
 	Remote  bool   `json:"remote,omitempty"` // git: sync through the remote
+	Branch  bool   `json:"branch,omitempty"` // git: the room lives on branch coop/<slug>
 
 	// Server backend.
 	Server     string `json:"server,omitempty"`
@@ -273,9 +275,37 @@ func migrate(root string) error {
 	return nil
 }
 
+// EnsureExcluded adds .coop/ to the repository's own exclude file
+// (.git/info/exclude), which is not part of the working tree.
+func EnsureExcluded(root string) error {
+	out, err := exec.Command("git", "-C", root, "rev-parse", "--git-path", "info/exclude").Output()
+	if err != nil {
+		return EnsureIgnored(root)
+	}
+	p := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(root, p)
+	}
+	return ensureLine(p)
+}
+
 // EnsureIgnored adds .coop/ to the project's .gitignore if it is missing.
 func EnsureIgnored(root string) error {
-	p := filepath.Join(root, ".gitignore")
+	if ignored(root) {
+		return nil
+	}
+	return ensureLine(filepath.Join(root, ".gitignore"))
+}
+
+// ignored reports whether git already ignores .coop/ here (from either file).
+func ignored(root string) bool {
+	return exec.Command("git", "-C", root, "check-ignore", "-q", Dir+"/").Run() == nil
+}
+
+func ensureLine(p string) error {
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
 	data, err := os.ReadFile(p)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

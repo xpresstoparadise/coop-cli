@@ -33,7 +33,7 @@ func (g gitBackend) Load(context.Context) (core.Room, []core.Message, *core.Stat
 func openBackend(ctx context.Context, root string, id *local.Identity, actor core.Actor) (backend, error) {
 	switch id.Backend {
 	case "git":
-		r, err := gitroom.Open(ctx, gitroom.Options{Root: root, Slug: id.Slug, Remote: id.Remote})
+		r, err := gitroom.Open(ctx, gitroom.Options{Root: root, Slug: id.Slug, Remote: id.Remote, Branch: id.Branch})
 		if err != nil {
 			return nil, err
 		}
@@ -71,9 +71,11 @@ func freeSlug(root, slug, side string) string {
 
 // agreementPath is where the agreement of a closed room is kept.
 func agreementPath(root string, id *local.Identity) string {
-	if id.Backend == "git" {
+	if id.Backend == "git" && !id.Branch {
 		return filepath.Join(root, "coop", id.Slug, "contract", "agreement.md")
 	}
+	// Server rooms and branch rooms keep it out of the checkout; the branch
+	// itself holds coop/<slug>/contract/agreement.md.
 	return filepath.Join(root, local.Dir, "agreement-"+id.Slug+".md")
 }
 

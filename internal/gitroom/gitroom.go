@@ -32,6 +32,7 @@ type Options struct {
 	Root   string // project folder
 	Slug   string // room folder name under coop/
 	Remote bool   // commit, push and pull through git
+	Branch bool   // keep the room on its own branch coop/<slug> of origin (see branch.go)
 
 	// Poll is how often Wait looks at the folder; Sync how often it pulls
 	// when Remote is set. Zero means 500ms and 15s.
@@ -95,7 +96,12 @@ func newRoom(opt Options) (*Room, error) {
 }
 
 // Dir is the room folder.
-func (r *Room) Dir() string       { return filepath.Join(r.opt.Root, "coop", r.opt.Slug) }
+func (r *Room) Dir() string {
+	if r.opt.Branch {
+		return filepath.Join(r.cacheRoot(), "coop", r.opt.Slug)
+	}
+	return filepath.Join(r.opt.Root, "coop", r.opt.Slug)
+}
 func (r *Room) threadDir() string { return filepath.Join(r.Dir(), "thread") }
 func (r *Room) roomFile() string  { return filepath.Join(r.Dir(), "room.json") }
 func (r *Room) contractFile() string {
@@ -108,7 +114,17 @@ func Create(ctx context.Context, opt Options, room core.Room) (*Room, error) {
 	if err != nil {
 		return nil, err
 	}
-	if opt.Remote {
+	switch {
+	case opt.Branch:
+		err := r.fetchBranch(ctx)
+		if err == nil {
+			return nil, fmt.Errorf("room %q already exists: branch %s on origin", opt.Slug, r.branchName())
+		}
+		if !errors.Is(err, errNoBranch) {
+			return nil, err
+		}
+		os.RemoveAll(r.cacheRoot())
+	case opt.Remote:
 		if err := r.pull(ctx); err != nil {
 			return nil, err
 		}
@@ -134,7 +150,13 @@ func Create(ctx context.Context, opt Options, room core.Room) (*Room, error) {
 		}
 		paths = append(paths, p)
 	}
-	if opt.Remote {
+	if opt.Branch {
+		sort.Strings(paths)
+		if err := r.commitBranch(ctx, paths, "coop("+opt.Slug+"): open room", true); err != nil {
+			os.RemoveAll(r.cacheRoot())
+			return nil, err
+		}
+	} else if opt.Remote {
 		if err := r.commitPush(ctx, paths, "coop("+opt.Slug+"): open room"); err != nil {
 			return nil, err
 		}
@@ -148,7 +170,12 @@ func Open(ctx context.Context, opt Options) (*Room, error) {
 	if err != nil {
 		return nil, err
 	}
-	if opt.Remote {
+	switch {
+	case opt.Branch:
+		if err := r.syncBranch(ctx); err != nil {
+			return nil, err
+		}
+	case opt.Remote:
 		if err := r.pull(ctx); err != nil {
 			return nil, err
 		}
@@ -191,10 +218,8 @@ func (r *Room) Post(ctx context.Context, m core.Message, seen int) (core.Message
 	}
 	defer unlock()
 
-	if r.opt.Remote {
-		if err := r.pull(ctx); err != nil {
-			return core.Message{}, nil, err
-		}
+	if err := r.sync(ctx); err != nil {
+		return core.Message{}, nil, err
 	}
 	m.At = time.Now().UTC().Truncate(time.Second)
 	for attempt := 0; ; attempt++ {
@@ -210,11 +235,15 @@ func (r *Room) Post(ctx context.Context, m core.Message, seen int) (core.Message
 		if err != nil {
 			return core.Message{}, nil, err
 		}
-		if !r.opt.Remote {
+		if !r.opt.Remote && !r.opt.Branch {
 			return out, st, nil
 		}
 		msg := fmt.Sprintf("coop(%s): %04d %s %s %s", r.opt.Slug, out.Seq, out.Side, out.Actor, out.Kind)
-		err = r.commitPush(ctx, paths, msg)
+		if r.opt.Branch {
+			err = r.commitBranch(ctx, paths, msg, false)
+		} else {
+			err = r.commitPush(ctx, paths, msg)
+		}
 		if err == nil {
 			return out, st, nil
 		}
@@ -222,10 +251,14 @@ func (r *Room) Post(ctx context.Context, m core.Message, seen int) (core.Message
 			return core.Message{}, nil, err
 		}
 		// Someone pushed first: drop our commit, take theirs, try again.
-		if err := r.undoLastCommit(ctx, paths); err != nil {
+		if r.opt.Branch {
+			for _, p := range paths {
+				os.Remove(p)
+			}
+		} else if err := r.undoLastCommit(ctx, paths); err != nil {
 			return core.Message{}, nil, err
 		}
-		if err := r.pull(ctx); err != nil {
+		if err := r.sync(ctx); err != nil {
 			return core.Message{}, nil, err
 		}
 	}
@@ -236,7 +269,7 @@ func (r *Room) Post(ctx context.Context, m core.Message, seen int) (core.Message
 func (r *Room) Wait(ctx context.Context, after int, mine func(core.Message) bool) ([]core.Message, *core.State, error) {
 	var lastSync time.Time
 	for {
-		if r.opt.Remote && time.Since(lastSync) >= r.opt.Sync {
+		if (r.opt.Remote || r.opt.Branch) && time.Since(lastSync) >= r.opt.Sync {
 			if err := r.pullLocked(ctx); err != nil && ctx.Err() == nil {
 				return nil, nil, err
 			}
@@ -391,7 +424,13 @@ func Agreement(st *core.State) []byte {
 // ---- locking
 
 func (r *Room) lock() (func(), error) {
-	f, err := os.OpenFile(filepath.Join(r.Dir(), ".lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	p := filepath.Join(r.Dir(), ".lock")
+	if r.opt.Branch {
+		// materialize replaces Dir; keep the lock beside it.
+		os.MkdirAll(r.cacheRoot(), 0o700)
+		p = r.cacheRoot() + ".lock"
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +478,18 @@ func (r *Room) pullLocked(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
-	return r.pull(ctx)
+	return r.sync(ctx)
+}
+
+// sync brings the room up to date with origin, if it is synchronised.
+func (r *Room) sync(ctx context.Context) error {
+	switch {
+	case r.opt.Branch:
+		return r.syncBranch(ctx)
+	case r.opt.Remote:
+		return r.pull(ctx)
+	}
+	return nil
 }
 
 func (r *Room) commitPush(ctx context.Context, paths []string, msg string) error {

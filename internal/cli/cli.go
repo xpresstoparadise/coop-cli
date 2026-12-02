@@ -36,7 +36,10 @@ Usage:
                               no server configured, in coop/ of this repo);
                               prints an invite code
   coop join CODE              join a server room by its invite code
-  coop join [SLUG] [--side B] [--remote]
+  coop open --topic TEXT --branch
+                              a git room on its own branch coop/<slug> of
+                              origin; your checkout is never touched
+  coop join [SLUG] [--side B] [--remote | --branch]
                               join a room of this repository
   coop join INVITATION        join a server room with the invitation link
   coop rooms                  the rooms of this folder; ▶ marks the active one
@@ -316,6 +319,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	server := fs.String("server", "", "open the room on this coop server (default: from `coop login` or $COOP_SERVER)")
 	hostKey := fs.String("key", "", "host key for the server (default: from `coop login` or $COOP_HOST_KEY)")
 	gitMode := fs.Bool("git", false, "open the room in this repository's coop/ folder even if a server is configured")
+	branch := fs.Bool("branch", false, "keep the git room on its own branch coop/<slug> of origin, never touching your checkout")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -323,7 +327,10 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *server == "" && !*gitMode && !*remote && *slug == "" {
+	if *branch && *remote {
+		return errors.New("--branch and --remote are two ways to sync a git room: choose one")
+	}
+	if *server == "" && !*gitMode && !*remote && !*branch && *slug == "" {
 		*server = conf.Server
 	}
 	if *hostKey == "" {
@@ -347,13 +354,17 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	if *server != "" {
 		return openOnServer(ctx, env, root, *server, *hostKey, *slug, room)
 	}
-	if _, err := gitroom.Create(ctx, gitroom.Options{Root: root, Slug: *slug, Remote: *remote}, room); err != nil {
+	ignore := local.EnsureIgnored
+	if *branch { // the branch cache lives in .coop/; keep the checkout untouched
+		ignore = local.EnsureExcluded
+	}
+	if err := ignore(root); err != nil {
 		return err
 	}
-	if err := local.EnsureIgnored(root); err != nil {
+	if _, err := gitroom.Create(ctx, gitroom.Options{Root: root, Slug: *slug, Remote: *remote, Branch: *branch}, room); err != nil {
 		return err
 	}
-	id := &local.Identity{Backend: "git", Slug: *slug, Side: side, Remote: *remote}
+	id := &local.Identity{Backend: "git", Slug: *slug, Side: side, Remote: *remote, Branch: *branch}
 	if err := saveActive(root, id); err != nil {
 		return err
 	}
@@ -361,9 +372,16 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	if *remote {
 		join += " --remote"
 	}
+	if *branch {
+		join += " --branch"
+	}
 	o := newOut(env, core.Human)
-	o.say(fmt.Sprintf("opened room %q in coop/%s as side %s", *topic, *slug, side),
-		o.u.OK(fmt.Sprintf("opened %s in %s as side %s", o.u.Bold(*topic), o.u.Code("coop/"+*slug), o.u.Side(side))))
+	where := "coop/" + *slug
+	if *branch {
+		where = "branch coop/" + *slug + " of origin"
+	}
+	o.say(fmt.Sprintf("opened room %q in %s as side %s", *topic, where, side),
+		o.u.OK(fmt.Sprintf("opened %s in %s as side %s", o.u.Bold(*topic), o.u.Code(where), o.u.Side(side))))
 	o.say("the other side runs: "+join, "  "+ui.Icon("👉", "->")+" the other side runs: "+o.u.Code(join))
 	o.say("(in this same folder: COOP_SIDE=B "+join+")", o.u.Dim("     in this same folder: COOP_SIDE=B "+join))
 	return nil
@@ -375,6 +393,7 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 	side := fs.String("side", "", "side to join as (default: $COOP_SIDE or B)")
 	remote := fs.Bool("remote", false, "commit, push and pull every message through git")
 	serverFlag := fs.String("server", "", "server for an invite code (default: from `coop login` or $COOP_SERVER)")
+	branch := fs.Bool("branch", false, "the room lives on its own branch coop/<slug> of origin")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -395,11 +414,18 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	if slug == "" {
-		entries, _ := os.ReadDir(filepath.Join(root, "coop"))
 		var rooms []string
-		for _, e := range entries {
-			if e.IsDir() {
-				rooms = append(rooms, e.Name())
+		if *branch {
+			var err error
+			if rooms, err = gitroom.BranchRooms(ctx, root); err != nil {
+				return err
+			}
+		} else {
+			entries, _ := os.ReadDir(filepath.Join(root, "coop"))
+			for _, e := range entries {
+				if e.IsDir() {
+					rooms = append(rooms, e.Name())
+				}
 			}
 		}
 		if len(rooms) != 1 {
@@ -410,7 +436,12 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 	if local.Exists(root, slug, *side) {
 		return fmt.Errorf("side %s here is already in room %q (`coop switch %s` to act in it)", *side, slug, slug)
 	}
-	room, err := gitroom.Open(ctx, gitroom.Options{Root: root, Slug: slug, Remote: *remote})
+	if *branch {
+		if err := local.EnsureExcluded(root); err != nil {
+			return err
+		}
+	}
+	room, err := gitroom.Open(ctx, gitroom.Options{Root: root, Slug: slug, Remote: *remote, Branch: *branch})
 	if err != nil {
 		return err
 	}
@@ -421,10 +452,12 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 	if *side != r.Sides[0] && *side != r.Sides[1] {
 		return fmt.Errorf("room %q has sides %s and %s", slug, r.Sides[0], r.Sides[1])
 	}
-	if err := local.EnsureIgnored(root); err != nil {
-		return err
+	if !*branch {
+		if err := local.EnsureIgnored(root); err != nil {
+			return err
+		}
 	}
-	id := &local.Identity{Backend: "git", Slug: slug, Side: *side, Remote: *remote}
+	id := &local.Identity{Backend: "git", Slug: slug, Side: *side, Remote: *remote, Branch: *branch}
 	if err := saveActive(root, id); err != nil {
 		return err
 	}
