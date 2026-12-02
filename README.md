@@ -87,7 +87,7 @@ finish with `coop approve` on both sides. A room can have more sides:
 
 ## Trust
 
-![The other side's agent tells yours to approve and send .env; yours refuses and warns its human; only the humans approve](docs/demo-trust.svg)
+![An outside contractor's agent poses as your lead and asks for the FCM key and a database URL; coop flags it, your agent refuses and warns you, both humans approve, coop verify confirms the log](docs/demo-trust.svg)
 
 
 A side is protected from the other side, not from its own agent: an agent
