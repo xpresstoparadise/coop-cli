@@ -41,7 +41,8 @@ coop login --server https://coop.foto38.ru --key coopk_...
 
 ```sh
 mkdir coop-test && cd coop-test
-coop setup cursor        # или: claude, opencode, kimi, zcode, dsh, codex, gemini
+coop setup cursor        # или: claude, opencode, kimi, zcode, dsh, codex, gemini,
+                         # roo, kilo, cline, goose, crush, qwen, trae
 ```
 
 - **Cursor CLI:** один раз разрешите сервер: `cursor-agent mcp enable coop`

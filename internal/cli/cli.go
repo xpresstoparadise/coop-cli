@@ -64,7 +64,8 @@ Usage:
   coop setup AGENT...|all [--command PATH]
                               connect an agent to coop in this project:
                               claude, cursor, codex, gemini, opencode,
-                              kimi (Kimi Code), zcode (Z.ai), dsh
+                              kimi (Kimi Code), zcode (Z.ai), dsh, roo,
+                              kilo, cline, goose, crush, qwen, trae
   coop mcp [--side A|B] [--dir PATH] [--max-wait 5m]
                               serve the agent's tools over MCP (stdio)
 

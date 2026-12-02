@@ -230,6 +230,18 @@ existing JSON/TOML configs and is idempotent:
 | ZCode (Z.ai) | `.agents/skills/` + `.agents/commands/coop-*.md` | `.agents/mcp.json` | 55 s (timeout undocumented) |
 | DeepSeek Harness (dsh) | `.agents/skills/` | none in the project: a plugin bundle `.coop/dsh-plugin/` (absolute paths, kept out of git) that the human installs once per project; plugin and server are named `coop-<folder>-<hash>` so projects do not collide; every DSH session sees every installed server, and the server's instructions name its folder; `toolCallTimeoutMs` 180 s (default 60) | 2 min |
 
+| Roo Code | `.agents/skills/` + `.roo/commands/` + `.roo/rules/coop.md` | `.roo/mcp.json` | 50 s (default tool timeout 60 s) |
+| Kilo Code | `.agents/skills/` + `.kilo/commands/` | `.kilo/kilo.json` (`mcp.coop`, OpenCode shape) and legacy `.kilocode/mcp.json` | 50 s |
+| Cline | `.agents/skills/` + `.clinerules/workflows/` + `.clinerules/coop.md` | global only: setup prints the entry to add | 50 s |
+| Goose | `.agents/skills/` | global only: setup prints the `goose configure` steps | 250 s (timeout 300) |
+| Crush | `.agents/skills/` | `.crush.json` (`mcp.coop`, `timeout` 120 s) | 100 s |
+| Qwen Code | `.qwen/skills/` | `.qwen/settings.json` (`timeout` 660 s) | 5 min |
+| Trae | `.agents/skills/` + `.trae/rules/project_rules.md` (created, never overwritten) | `.trae/mcp.json` (needs "Enable Project MCP") | 50 s |
+
+The presets from Roo to Trae follow each agent's documentation as of
+2026-12; where an agent documents no tool timeout, coop_wait stays under a
+minute.
+
 Some agents (DSH) do not substitute `$ARGUMENTS` in a command skill, so each
 command skill also says to take the argument from the text after the command.
 `coop approve` in the CLI keeps requiring a terminal; from a chat, approval

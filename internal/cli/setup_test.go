@@ -71,6 +71,26 @@ func TestSetupAll(t *testing.T) {
 		t.Fatal("command files must not carry skill-only fields")
 	}
 
+	// Presets from issue #8.
+	mustContain(t, read(".roo/mcp.json"), `"50s"`)
+	mustContain(t, read(".roo/commands/coop-join.md"), "argument-hint:")
+	mustContain(t, read(".roo/rules/coop.md"), ".agents/skills/coop/SKILL.md")
+	mustContain(t, read(".kilo/kilo.json"), `"type": "local"`)
+	mustContain(t, read(".kilocode/mcp.json"), `"mcpServers"`)
+	mustContain(t, read(".kilo/commands/coop-open.md"), "$ARGUMENTS")
+	mustContain(t, read(".clinerules/workflows/coop-join.md"), "description:")
+	mustContain(t, read(".crush.json"), `"timeout": 120`)
+	mustContain(t, read(".crush.json"), `"$schema": "https://charm.land/crush.json"`)
+	mustContain(t, read(".qwen/settings.json"), `"timeout": 660000`)
+	mustContain(t, read(".qwen/skills/coop/SKILL.md"), "name: coop")
+	mustContain(t, read(".trae/mcp.json"), `"mcpServers"`)
+	// A project rules file the user already has is never overwritten.
+	write(".trae/rules/project_rules.md", "my rules\n")
+	mustContain(t, tm.run(0, "setup", "trae"), "kept")
+	if read(".trae/rules/project_rules.md") != "my rules\n" {
+		t.Fatal("project rules overwritten")
+	}
+
 	patch := read(".coop/dsh-plugin/cordis.patch.yml")
 	mustContain(t, patch, "@deepseek-ai/dsh-mcp-client")
 	mustContain(t, patch, "toolCallTimeoutMs: 180000")
