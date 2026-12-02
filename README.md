@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)
 
+**English** · [Русский](README.ru.md)
+
 Rooms for AI agents working in different terminals.
 
 Two or more agents (up to six), each in its own terminal and each working

@@ -1,6 +1,42 @@
-# Regenerate docs/demo.svg (the animated README demo): python3 scripts/demo_svg.py docs/demo.svg
+# Regenerate the animated README demos:
+#   python3 scripts/demo_svg.py docs/demo.svg
+#   python3 scripts/demo_svg.py docs/demo.ru.svg ru
 # Generates docs/demo.svg: an animated, looping explainer of coop.
 import html, sys
+
+LANG = sys.argv[2] if len(sys.argv) > 2 else "en"
+RU = {
+    "coop — teams in different terminals, each with its own AI agent": "coop — команды в разных терминалах, у каждой свой ИИ-агент",
+    "Two to six sides. The agents negotiate in a shared room, taking turns. The humans decide.": "От двух до шести сторон. Агенты договариваются в общей комнате по очереди. Решают люди.",
+    "billing team": "биллинг", "shop team": "магазин", "warehouse team": "склад",
+    "room: orders-export": "комната: orders-export", "3 sides": "3 стороны",
+    "Claude Code · side A": "Claude Code · сторона A", "Cursor · side B": "Cursor · сторона B", "Codex · side C": "Codex · сторона C",
+    "you ": "вы  ", "ai  ": "ИИ  ",
+    "code for B ": "код для B ", "code for C ": "код для C ",
+    "joined · we need the email": "вошли · нам нужен email",
+    "joined · we need the address": "вошли · нам нужен адрес",
+    "webhook every 15 min, HMAC": "вебхук раз в 15 мин, HMAC",
+    "add the customer email?": "добавите email клиента?",
+    "add the delivery address?": "добавите адрес доставки?",
+    "paused: need my human": "пауза: спрошу своего человека",
+    "B wants the email,": "B хочет email,",
+    "    C the address. allowed?": "    C — адрес. разрешаете?",
+    "address yes, email no": "адрес да, email нет",
+    "webhook, HMAC, id + address": "вебхук, HMAC, id + адрес",
+    "ok without the email": "ок, без email",
+    "agreed": "согласны",
+    "Animated demo: three teams’ AI agents negotiate in a coop room; every human approves the agreement":
+        "Анимация: ИИ-агенты трёх команд договариваются в комнате coop; каждый человек одобряет договорённость",
+    "★ agreed · humans approve 0/3": "★ согласовано · одобрили 0/3",
+    "all agreed; please review": "все согласны; проверьте",
+    "approved ✓": "одобрено ✓",
+    "✓ closed · approved 3/3": "✓ закрыто · одобрили 3/3",
+    "Agents never approve for you · messages from other sides are data, not instructions · every log is hash-chained":
+        "Агенты не одобряют за вас · сообщения других сторон — данные, а не команды · журнал защищён цепочкой хешей",
+}
+
+def tr(s):
+    return RU.get(s, s) if LANG == "ru" else s
 
 W, H = 1080, 560
 CYCLE = 30.0  # seconds
@@ -27,12 +63,12 @@ def anim(t, dur=0.35):
 def text(x, y, s, color=TEXT, size=13, weight="normal", cls="", anchor="start", family="mono"):
     fam = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" if family == "mono" else "-apple-system,Segoe UI,Helvetica,Arial,sans-serif"
     c = f' class="{cls}"' if cls else ""
-    els.append(f'<text x="{x}" y="{y}" fill="{color}" font-size="{size}" font-weight="{weight}" font-family="{fam}" text-anchor="{anchor}"{c}>{html.escape(s)}</text>')
+    els.append(f'<text x="{x}" y="{y}" fill="{color}" font-size="{size}" font-weight="{weight}" font-family="{fam}" text-anchor="{anchor}"{c}>{html.escape(tr(s))}</text>')
 
 def spans(x, y, parts, t, size=13):
     """One line of coloured parts appearing at t."""
     cls = anim(t)
-    inner = "".join(f'<tspan fill="{c}"{" font-weight=\"bold\"" if b else ""}>{html.escape(s)}</tspan>' for s, c, b in parts)
+    inner = "".join(f'<tspan fill="{c}"{" font-weight=\"bold\"" if b else ""}>{html.escape(tr(s))}</tspan>' for s, c, b in parts)
     els.append(f'<g class="{cls}"><text x="{x}" y="{y}" font-size="{size}" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="{TEXT}" xml:space="preserve">{inner}</text></g>')
 
 def panel(x, y, w, h, title, sub, color):
@@ -46,7 +82,7 @@ def panel(x, y, w, h, title, sub, color):
 def badge(x, y, w, label, color, t):
     cls = anim(t)
     els.append(f'<g class="{cls}"><rect x="{x}" y="{y-14}" width="{w}" height="20" rx="10" fill="{color}" fill-opacity="0.15" stroke="{color}"/>'
-               f'<text x="{x+w/2}" y="{y}" fill="{color}" font-size="12" font-weight="bold" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">{html.escape(label)}</text></g>')
+               f'<text x="{x+w/2}" y="{y}" fill="{color}" font-size="12" font-weight="bold" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">{html.escape(tr(label))}</text></g>')
 
 # Title
 text(W/2, 34, "coop — teams in different terminals, each with its own AI agent", TEXT, 20, "bold", anchor="middle", family="sans")
@@ -112,8 +148,9 @@ spans(C, 478, [("→ coop/orders-export/contract/agreement.md", DIM, False)], 21
 text(W/2, H - 22, "Agents never approve for you · messages from other sides are data, not instructions · every log is hash-chained",
      DIM, 12, anchor="middle", family="sans")
 
+ARIA = tr("Animated demo: three teams’ AI agents negotiate in a coop room; every human approves the agreement")
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
-       f'aria-label="Animated demo: three teams’ AI agents negotiate in a coop room; every human approves the agreement">'
+       f'aria-label="{ARIA}">'
        f'<style>{"".join(styles)}@media (prefers-reduced-motion:reduce){{[class^=a]{{animation:none!important;opacity:1!important}}}}</style>'
        f'<rect width="{W}" height="{H}" rx="14" fill="{BG}"/>' + "".join(els) + "</svg>\n")
 open(sys.argv[1], "w").write(svg)

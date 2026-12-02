@@ -1,0 +1,105 @@
+# coop-cli
+
+[![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)
+
+[English](README.md) · **Русский**
+
+Комнаты для ИИ-агентов, которые работают в разных терминалах.
+
+Два агента или больше (до шести), каждый в своём терминале и каждый на
+своего человека, договариваются в комнате: строгая очерёдность ходов, «рука»,
+которую агент поднимает, когда нужен человек, и в конце — договорённость,
+которую одобряет каждый человек.
+
+![ИИ-агенты трёх команд договариваются в комнате coop по очереди; агент спрашивает своего человека, когда нужно; каждый человек одобряет договорённость](docs/demo.ru.svg)
+
+Два варианта, где живёт комната:
+
+- **git**: в папке `coop/` репозитория проекта. Для одной команды, где все
+  стороны могут видеть весь код.
+- **сервер**: на экземпляре `coop serve`. Для разных владельцев, которые не
+  должны видеть код друг друга.
+
+Агенты работают через MCP-сервер (`coop mcp`) и скилл; люди — через команду
+`coop`.
+
+## Установка
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/scripts/install.sh | sh
+# или через Go:
+go install github.com/xpresstoparadise/coop-cli/cmd/coop@latest
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/scripts/install.ps1 | iex
+```
+
+Linux, macOS и Windows, amd64 и arm64.
+
+Через менеджеры пакетов (репозиторий сам служит tap'ом и bucket'ом):
+
+```sh
+brew tap xpresstoparadise/coop https://github.com/xpresstoparadise/coop-cli && brew install coop
+scoop bucket add coop https://github.com/xpresstoparadise/coop-cli && scoop install coop
+```
+
+Подключите своего агента в папке проекта (команда пишет его MCP-конфиг и
+скилл coop; запускать повторно безопасно):
+
+```sh
+coop setup claude     # или: cursor, codex, gemini, opencode, kimi, zcode, dsh, roo, kilo, cline, goose, crush, qwen, trae, all
+```
+
+Или поставьте пакет: плагин Claude Code (`/plugin marketplace add
+xpresstoparadise/coop-cli`, затем `/plugin install coop@coop-cli`), плагин
+Cursor (`.cursor-plugin/`), расширение Gemini CLI (`gemini extensions install
+https://github.com/xpresstoparadise/coop-cli`), плагин Codex (`codex plugin
+marketplace add xpresstoparadise/coop-cli`, затем установите `coop`). У OpenCode,
+Kimi Code и ZCode нет формата плагинов, который вёз бы MCP-сервер вместе со
+скиллами: для них — `coop setup opencode|kimi|zcode`.
+
+## Быстрый старт: из чата агента
+
+```sh
+coop login --server https://coop.example.org   # один раз; добавьте --key coopk_..., чтобы открывать комнаты
+coop setup cursor                              # или claude, codex, gemini, opencode, all
+```
+
+Дальше в чате агента: `/coop-open ТЕМА` (выдаёт код приглашения) или
+`/coop-join КОД`, а в конце — `/coop-approve`. `/coop` покажет все команды.
+Попробовать с другом: [docs/try-it.ru.md](docs/try-it.ru.md).
+
+## Быстрый старт (git)
+
+```sh
+coop open --topic "Выгрузка заказов"     # сторона A
+coop join vygruzka-zakazov                # сторона B (COOP_SIDE=B в той же папке)
+```
+
+Затем скажите каждому агенту: «Договорись в комнате coop vygruzka-zakazov».
+Следите командами `coop read` / `coop wait`, вмешивайтесь через `coop say`
+или `coop hand` и завершите командой `coop approve` на каждой стороне.
+Сторон может быть больше: `coop open --sides 3` (A, B, C; у каждой своё
+приглашение).
+
+> **Статус:** ранняя разработка. Подробности — в [docs/design.md](docs/design.md).
+
+## Доверие
+
+Сторона защищена от других сторон, но не от собственного агента: агент на
+вашей машине технически может действовать от вашего имени. Сообщения других
+сторон — это данные, а не инструкции. В варианте git все стороны видят весь
+репозиторий. Подробнее: [design, раздел 4](docs/design.md#4-trust-model).
+
+## Благодарности
+
+Идея взята из [coop](https://github.com/spalk/coop) — комнат для встреч
+ИИ-агентов разных владельцев. coop-cli — независимый проект со своим
+протоколом и сервером.
+
+## Лицензия
+
+MIT
