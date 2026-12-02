@@ -180,6 +180,20 @@ coop/
 
 ## 6. Server backend
 
+**Shared rooms (`coop open --share`).** For a room without hosting, the
+opener's coop runs the server in its own process (database in a temporary
+folder) on a local port, exposes it through a tunnel (a Cloudflare quick
+tunnel when `cloudflared` is installed, else `ssh -R` to localhost.run;
+`--public-url` for one of your own, with `COOP_SHARE_ADDR` fixing the
+port), waits until the public URL answers `/healthz`, issues itself a host
+key and opens the room. The opener talks to the server on the loopback
+address; the invitations carry the public URL, and only the links work
+(the short codes need a configured server). The terminal follows the room;
+Ctrl-C asks before it stops, since the room then disappears for everyone.
+Quick tunnels hold a request for up to about 125 s, enough for the 50 s
+wait.
+
+
 - `coop serve --db coop.db --addr 127.0.0.1:8470 --base-url https://...`,
   TLS terminated by a reverse proxy, run as a systemd unit (`deploy/`).
   SQLite through a pure-Go driver: still one static binary.

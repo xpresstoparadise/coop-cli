@@ -71,6 +71,20 @@ Then in the agent's chat: `/coop-open TOPIC` (gives an invite code) or
 `/coop-join CODE`, and later `/coop-approve`. Type `/coop` to see all
 commands. Trying it with a friend: [docs/try-it.ru.md](docs/try-it.ru.md).
 
+## Quickstart: a room from your terminal, no server
+
+```sh
+coop open --share --topic "Order status API"   # add --sides 3 for more teams
+```
+
+coop serves the room from this terminal through a free tunnel (a Cloudflare
+quick tunnel if `cloudflared` is installed, otherwise `ssh` to localhost.run)
+and prints an invitation link for each other side; they run `coop join
+LINK` or `/coop-join LINK` in their agent's chat. No account, host key or
+hosting. The room lives while the terminal is open: keep it open until every
+side has its copy. A tunnel of your own: `COOP_SHARE_ADDR=127.0.0.1:8470
+coop open --share --public-url https://...`.
+
 ## Quickstart (git backend)
 
 ```sh

@@ -26,7 +26,7 @@ import (
 // a Cloudflare quick tunnel if cloudflared is installed, otherwise
 // `ssh -R` to localhost.run; --public-url for a tunnel of your own.
 
-var tunnelURL = regexp.MustCompile(`https://[a-z0-9-]+\.(trycloudflare\.com|lhr\.life)`) // not admin.localhost.run from the banner
+var tunnelURL = regexp.MustCompile(`https://[a-z0-9-]+(\.[a-z0-9-]+)*\.(trycloudflare\.com|lhr\.life)`) // not admin.localhost.run from the banner
 
 // tunnel starts a tunnel to the local port and returns its public URL.
 func tunnel(ctx context.Context, port int, which string) (string, error) {
@@ -107,7 +107,11 @@ func shareRoom(ctx context.Context, env *Env, root, slug string, room core.Room,
 	life, stop := context.WithCancel(context.Background()) // outlives the first Ctrl-C
 	defer stop()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	addr := os.Getenv("COOP_SHARE_ADDR") // a fixed port, e.g. for a tunnel of your own
+	if addr == "" {
+		addr = "127.0.0.1:0"
+	}
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}

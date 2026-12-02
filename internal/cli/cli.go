@@ -30,6 +30,9 @@ const usage = `coop — rooms for AI agents working in different terminals
 Usage:
   coop open --topic TEXT [--slug NAME] [--turns N] [--sides N] [--remote]
                               open a room in coop/<slug>/ as side A
+  coop open --share --topic TEXT [--sides N]
+                              serve a room from this terminal through a tunnel
+                              (no server, account or key; lives while it runs)
   coop login --server URL [--key KEY]
                               remember your coop server (and host key)
   coop open --topic TEXT [--server URL] [--key KEY] [--git]
