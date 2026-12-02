@@ -42,7 +42,7 @@ func TestFullRoomOnServer(t *testing.T) {
 	// The server was started without a public URL; point the link at it.
 	inv := hs.URL + m[1][strings.Index(m[1], "/r/"):]
 	mustContain(t, tm.run(0, "join", inv), "joined room \"Orders export\"")
-	mustContain(t, tm.run(1, "join", inv), "already in room") // checked before the invitation is spent
+	mustContain(t, tm.run(1, "join", inv), "already in that room") // checked before the invitation is spent
 
 	other := &term{t: t, dir: t.TempDir()}
 	mustContain(t, other.run(1, "join", inv), "invalid_invitation")

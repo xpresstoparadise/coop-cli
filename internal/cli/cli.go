@@ -39,6 +39,10 @@ Usage:
   coop join [SLUG] [--side B] [--remote]
                               join a room of this repository
   coop join INVITATION        join a server room with the invitation link
+  coop rooms                  the rooms of this folder; ▶ marks the active one
+  coop switch ROOM            act in another room of this folder
+  coop leave [ROOM] [--side S]
+                              forget a room here (does not close it)
   coop status                 phase, floor, turns, resolution
   coop read [--all]           print new messages
   coop wait [--timeout 10m]   block until the other side posts
@@ -54,7 +58,7 @@ Usage:
   coop setup AGENT...|all [--command PATH]
                               connect an agent to coop in this project:
                               claude, cursor, codex, gemini, opencode,
-                              kimi (Kimi Code), zcode (Z.ai)
+                              kimi (Kimi Code), zcode (Z.ai), dsh
   coop mcp [--side A|B] [--dir PATH] [--max-wait 5m]
                               serve the agent's tools over MCP (stdio)
 
@@ -66,8 +70,9 @@ Server (run by the admin):
 
   coop version
 
-Every room command takes --side A|B (default: $COOP_SIDE or the only side
-in .coop/). The command acts as the human; read, wait, say and hand take
+Every room command takes --room ROOM (default: $COOP_ROOM or the active
+room) and --side A|B (default: $COOP_SIDE or the only side here in that
+room). The command acts as the human; read, wait, say and hand take
 --agent to act as the agent.
 
 Kinds: propose ask answer counter accept reject note hand resume approve close
@@ -151,7 +156,7 @@ func init() {
 		"open": cmdOpen, "join": cmdJoin, "status": cmdStatus, "read": cmdRead,
 		"wait": cmdWait, "say": cmdSay, "hand": cmdHand, "resume": cmdResume,
 		"approve": cmdApprove, "close": cmdClose, "mcp": cmdMCP, "setup": cmdSetup, "login": cmdLogin,
-		"watch": cmdWatch, "export": cmdExport,
+		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "switch": cmdSwitch, "leave": cmdLeave,
 		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge,
 	}
 }
@@ -208,6 +213,7 @@ func (s *session) markSeen(seq int) error {
 func (s *session) mine(m core.Message) bool { return m.Side == s.id.Side && m.Actor == s.actor }
 
 type sessionFlags struct {
+	room  *string
 	side  *string
 	agent *bool
 }
@@ -215,7 +221,10 @@ type sessionFlags struct {
 func newFlags(name string, env *Env, withAgent bool) (*flag.FlagSet, sessionFlags) {
 	fs := flag.NewFlagSet("coop "+name, flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
-	sf := sessionFlags{side: fs.String("side", "", "side to act as (A or B)")}
+	sf := sessionFlags{
+		room: fs.String("room", "", "room to act in (default: $COOP_ROOM or the active room, see `coop rooms`)"),
+		side: fs.String("side", "", "side to act as (A or B)"),
+	}
 	if withAgent {
 		sf.agent = fs.Bool("agent", false, "act as the agent, not the human")
 	} else {
@@ -227,7 +236,11 @@ func newFlags(name string, env *Env, withAgent bool) (*flag.FlagSet, sessionFlag
 
 func openSession(ctx context.Context, env *Env, sf sessionFlags) (*session, error) {
 	root := projectRoot(ctx, env.Dir)
-	id, err := local.Load(root, *sf.side)
+	roomName := ""
+	if sf.room != nil {
+		roomName = *sf.room
+	}
+	id, err := local.Load(root, roomName, *sf.side)
 	if err != nil {
 		return nil, err
 	}
@@ -322,8 +335,8 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	root := projectRoot(ctx, env.Dir)
 	room := core.NewRoom(*topic, *turns)
 	side := room.Sides[0]
-	if id, err := local.Load(root, side); err == nil {
-		return fmt.Errorf("side %s here is already in room %q (remove .coop/%s.json to leave it)", side, id.Slug, side)
+	if local.Exists(root, *slug, side) {
+		return fmt.Errorf("this folder already holds side %s of a room %q: choose another --slug, or `coop leave %s`", side, *slug, *slug)
 	}
 	if *server != "" {
 		return openOnServer(ctx, env, root, *server, *hostKey, *slug, room)
@@ -335,7 +348,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 		return err
 	}
 	id := &local.Identity{Backend: "git", Slug: *slug, Side: side, Remote: *remote}
-	if err := id.Save(root); err != nil {
+	if err := saveActive(root, id); err != nil {
 		return err
 	}
 	join := "coop join " + *slug
@@ -388,8 +401,8 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 		}
 		slug = rooms[0]
 	}
-	if id, err := local.Load(root, *side); err == nil {
-		return fmt.Errorf("side %s here is already in room %q (remove .coop/%s.json to leave it)", *side, id.Slug, *side)
+	if local.Exists(root, slug, *side) {
+		return fmt.Errorf("side %s here is already in room %q (`coop switch %s` to act in it)", *side, slug, slug)
 	}
 	room, err := gitroom.Open(ctx, gitroom.Options{Root: root, Slug: slug, Remote: *remote})
 	if err != nil {
@@ -406,7 +419,7 @@ func cmdJoin(ctx context.Context, env *Env, args []string) error {
 		return err
 	}
 	id := &local.Identity{Backend: "git", Slug: slug, Side: *side, Remote: *remote}
-	if err := id.Save(root); err != nil {
+	if err := saveActive(root, id); err != nil {
 		return err
 	}
 	o := newOut(env, core.Human)

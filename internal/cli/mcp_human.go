@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/xpresstoparadise/coop-cli/internal/core"
@@ -105,13 +106,14 @@ func humanApprove(ctx context.Context, s *mcpServer, a map[string]any) (string, 
 	confirm := strings.TrimSpace(str(a["confirm"]))
 	s.mu.Lock()
 	want, wantSeq := s.approveToken, s.approveSeq
-	if confirm != "" && confirm == want && wantSeq == st.Resolution {
+	key := sess.id.Slug + "#" + strconv.Itoa(st.Resolution)
+	if confirm != "" && confirm == want && wantSeq == key {
 		s.approveToken = ""
 		s.mu.Unlock()
 		return postAsHuman(ctx, sess, out, core.Message{Kind: core.Approve, Re: st.Resolution, Body: "approved"})
 	}
 	token := newToken()
-	s.approveToken, s.approveSeq = token, st.Resolution
+	s.approveToken, s.approveSeq = token, key
 	s.mu.Unlock()
 
 	body := ""

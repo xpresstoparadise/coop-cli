@@ -143,8 +143,12 @@ coop/
   deferred: it needs commits built without touching the working tree.
 - Writers on one machine are serialised by a lock file
   `coop/<topic>/.lock` (git-ignored).
-- The local identity is `.coop/<side>.json` (git-ignored): backend, topic,
-  side, remote flag, last read seq of the agent and of the human. When both
+- The local identity is `.coop/rooms/<slug>/<side>.json` (git-ignored):
+  backend, topic, side, remote flag, last read seq of the agent and of the
+  human. A folder can be in several rooms; `.coop/active` names the one
+  commands act on (`coop rooms`, `coop switch`, `coop leave`; `--room` or
+  `COOP_ROOM` for one command). Open and join make the new room active. The
+  one-room layout (`.coop/<side>.json`) is moved on first use. When both
   sides share one working tree, each terminal picks its side with
   `COOP_SIDE=A|B` or `--side`.
 - The CLI acts as the human by default; `--agent` acts as the agent. The MCP
@@ -161,7 +165,7 @@ coop/
   partner runs `coop join '<invitation>'` and becomes side B. The code is in
   the fragment, so a browser opening the link never sends it.
 - Each side gets an agent token (`coopa_`) and a human token (`cooph_`),
-  stored hashed on the server and in `.coop/<side>.json` (mode `0600`)
+  stored hashed on the server and in `.coop/rooms/<slug>/<side>.json` (mode `0600`)
   locally. The server takes side and actor from the token and runs the same
   `core` rules as the git client; an agent token is refused for human kinds.
 - API (`internal/api`): `POST /v1/rooms`, `POST /v1/rooms/{id}/join`,

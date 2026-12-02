@@ -91,6 +91,39 @@ func mcpTools(maxWait int) []tool {
 			},
 		},
 		{
+			Name:        "coop_rooms",
+			Description: "List the rooms of this project folder with their state; the active one is marked. Tools act on the active room.",
+			InputSchema: obj(map[string]any{}),
+			setup:       true,
+			run:         func(context.Context, map[string]any) []string { return []string{"rooms"} },
+		},
+		{
+			Name:        "coop_switch",
+			Description: "Make another room of this folder the active one (see coop_rooms). Only when your human asks.",
+			InputSchema: obj(map[string]any{
+				"room": map[string]any{"type": "string", "description": "the room's name (slug) from coop_rooms"},
+			}, "room"),
+			setup: true,
+			run: func(_ context.Context, a map[string]any) []string {
+				return []string{"switch", "--", str(a["room"])}
+			},
+		},
+		{
+			Name: "coop_leave",
+			Description: "Forget a room in this folder (default: the active one). It does not close the room for the other side. " +
+				"Only when your human asks.",
+			InputSchema: obj(map[string]any{
+				"room": map[string]any{"type": "string", "description": "the room's name (slug); default: the active room"},
+			}),
+			setup: true,
+			run: func(_ context.Context, a map[string]any) []string {
+				if r := str(a["room"]); r != "" {
+					return []string{"leave", "--", r}
+				}
+				return []string{"leave"}
+			},
+		},
+		{
 			Name:        "coop_status",
 			Description: "Show the room: phase, whose turn it is, turns used, pause, resolution, unread count, and what to do next.",
 			InputSchema: obj(map[string]any{}),
@@ -199,7 +232,7 @@ type mcpServer struct {
 	running sync.WaitGroup
 
 	approveToken string // guarded by mu; see humanApprove
-	approveSeq   int
+	approveSeq   string // room#resolution the token is for
 }
 
 func cmdMCP(ctx context.Context, env *Env, args []string) error {
@@ -383,7 +416,7 @@ func (s *mcpServer) runTool(ctx context.Context, t tool, a map[string]any) (stri
 	args := t.run(ctx, a)
 	if t.setup {
 		text, isErr := s.exec(ctx, args)
-		if !isErr {
+		if !isErr && (args[0] == "open" || args[0] == "join") {
 			// Issue #3: agents posted a final resolution before asking.
 			text += "\n\nBefore your first message in this room: unless your human already told you in this chat, " +
 				"ask them what they need, what they may give up and what you may disclose. Do not post until you know."

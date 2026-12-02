@@ -1,4 +1,7 @@
-// Package local keeps a side's identity for a project in .coop/<side>.json.
+// Package local keeps what a project knows about its rooms: one identity per
+// room and side in .coop/rooms/<slug>/<side>.json, and the active room in
+// .coop/active. A project can be in several rooms; commands act on the
+// active one unless told otherwise (--room or $COOP_ROOM).
 package local
 
 import (
@@ -32,24 +35,57 @@ type Identity struct {
 	SeenHuman int `json:"seen_human"`
 }
 
-func path(root, side string) string { return filepath.Join(root, Dir, side+".json") }
+func roomsDir(root string) string         { return filepath.Join(root, Dir, "rooms") }
+func roomDir(root, slug string) string    { return filepath.Join(roomsDir(root), slug) }
+func path(root, slug, side string) string { return filepath.Join(roomDir(root, slug), side+".json") }
+func activePath(root string) string       { return filepath.Join(root, Dir, "active") }
 
 // Save writes the identity with owner-only permissions.
 func (id *Identity) Save(root string) error {
-	if err := os.MkdirAll(filepath.Join(root, Dir), 0o700); err != nil {
+	if err := os.MkdirAll(roomDir(root, id.Slug), 0o700); err != nil {
 		return err
 	}
 	data, _ := json.MarshalIndent(id, "", "  ")
-	tmp := path(root, id.Side) + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+	p := path(root, id.Slug, id.Side)
+	if err := os.WriteFile(p+".tmp", append(data, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path(root, id.Side))
+	return os.Rename(p+".tmp", p)
 }
 
-// Sides lists the sides that have an identity in this project.
-func Sides(root string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(root, Dir))
+// Exists reports whether this project already holds side in room slug.
+func Exists(root, slug, side string) bool {
+	_, err := os.Stat(path(root, slug, side))
+	return err == nil
+}
+
+// Rooms lists the rooms this project is in, by slug.
+func Rooms(root string) ([]string, error) {
+	if err := migrate(root); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(roomsDir(root))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var rooms []string
+	for _, e := range entries {
+		if e.IsDir() {
+			if sides, _ := Sides(root, e.Name()); len(sides) > 0 {
+				rooms = append(rooms, e.Name())
+			}
+		}
+	}
+	sort.Strings(rooms)
+	return rooms, nil
+}
+
+// Sides lists the sides this project holds in room slug.
+func Sides(root, slug string) ([]string, error) {
+	entries, err := os.ReadDir(roomDir(root, slug))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -66,38 +102,175 @@ func Sides(root string) ([]string, error) {
 	return sides, nil
 }
 
-// Load returns the identity for side. An empty side means $COOP_SIDE, or
-// the only identity in the project.
-func Load(root, side string) (*Identity, error) {
+// Active returns the active room, or "" if none is set or it is gone.
+func Active(root string) string {
+	data, err := os.ReadFile(activePath(root))
+	if err != nil {
+		return ""
+	}
+	slug := strings.TrimSpace(string(data))
+	if sides, _ := Sides(root, slug); len(sides) == 0 {
+		return ""
+	}
+	return slug
+}
+
+// SetActive makes slug the room that commands act on.
+func SetActive(root, slug string) error {
+	if sides, _ := Sides(root, slug); len(sides) == 0 {
+		return fmt.Errorf("not in a room %q here (see `coop rooms`)", slug)
+	}
+	return os.WriteFile(activePath(root), []byte(slug+"\n"), 0o600)
+}
+
+// Leave forgets side (or every side, if side is "") of room slug here. It
+// does not close the room; the agreement file, if any, stays.
+func Leave(root, slug, side string) error {
+	sides, err := Sides(root, slug)
+	if err != nil {
+		return err
+	}
+	if len(sides) == 0 {
+		return fmt.Errorf("not in a room %q here (see `coop rooms`)", slug)
+	}
+	if side == "" {
+		if err := os.RemoveAll(roomDir(root, slug)); err != nil {
+			return err
+		}
+	} else {
+		if err := os.Remove(path(root, slug, side)); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("side %s is not in room %q here", side, slug)
+			}
+			return err
+		}
+		if rest, _ := Sides(root, slug); len(rest) == 0 {
+			os.RemoveAll(roomDir(root, slug))
+		}
+	}
+	if Active(root) == "" {
+		os.Remove(activePath(root))
+	}
+	return nil
+}
+
+// Load returns the identity to act as. room "" means $COOP_ROOM, the active
+// room, or the only room here; side "" means $COOP_SIDE or the only side
+// this project holds in that room.
+func Load(root, room, side string) (*Identity, error) {
+	slug, err := Pick(root, room)
+	if err != nil {
+		return nil, err
+	}
 	if side == "" {
 		side = os.Getenv("COOP_SIDE")
 	}
 	if side == "" {
-		sides, err := Sides(root)
+		sides, err := Sides(root, slug)
 		if err != nil {
 			return nil, err
 		}
 		switch len(sides) {
-		case 0:
-			return nil, errors.New("not in a room here: run `coop open` or `coop join` first")
 		case 1:
 			side = sides[0]
 		default:
-			return nil, fmt.Errorf("this folder has sides %s: choose one with --side or COOP_SIDE", strings.Join(sides, ", "))
+			return nil, fmt.Errorf("this folder has sides %s in room %q: choose one with --side or COOP_SIDE", strings.Join(sides, ", "), slug)
 		}
 	}
-	data, err := os.ReadFile(path(root, side))
+	data, err := os.ReadFile(path(root, slug, side))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("no identity for side %s here: run `coop join` first", side)
+		return nil, fmt.Errorf("no identity for side %s in room %q here: run `coop join` first", side, slug)
 	}
 	if err != nil {
 		return nil, err
 	}
 	var id Identity
 	if err := json.Unmarshal(data, &id); err != nil {
-		return nil, fmt.Errorf("%s: %w", path(root, side), err)
+		return nil, fmt.Errorf("%s: %w", path(root, slug, side), err)
 	}
 	return &id, nil
+}
+
+// FindRoom returns the slug under which this folder holds side of the
+// server room with the given id, or "".
+func FindRoom(root, roomID, side string) string {
+	rooms, _ := Rooms(root)
+	for _, slug := range rooms {
+		if id, err := Load(root, slug, side); err == nil && id.RoomID == roomID {
+			return slug
+		}
+	}
+	return ""
+}
+
+// Pick resolves which room a command acts on.
+func Pick(root, room string) (string, error) {
+	if room == "" {
+		room = os.Getenv("COOP_ROOM")
+	}
+	rooms, err := Rooms(root)
+	if err != nil {
+		return "", err
+	}
+	if room != "" {
+		for _, r := range rooms {
+			if r == room {
+				return r, nil
+			}
+		}
+		return "", fmt.Errorf("not in a room %q here (rooms: %s)", room, list(rooms))
+	}
+	if a := Active(root); a != "" {
+		return a, nil
+	}
+	switch len(rooms) {
+	case 0:
+		return "", errors.New("not in a room here: run `coop open` or `coop join` first")
+	case 1:
+		return rooms[0], nil
+	}
+	return "", fmt.Errorf("this folder is in several rooms (%s): choose one with `coop switch ROOM`, --room or COOP_ROOM", list(rooms))
+}
+
+func list(rooms []string) string {
+	if len(rooms) == 0 {
+		return "none"
+	}
+	return strings.Join(rooms, ", ")
+}
+
+// migrate moves identities from the one-room layout (.coop/<side>.json)
+// into .coop/rooms/<slug>/ and makes that room active.
+func migrate(root string) error {
+	entries, err := os.ReadDir(filepath.Join(root, Dir))
+	if err != nil {
+		return nil
+	}
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() || !strings.HasSuffix(n, ".json") {
+			continue
+		}
+		old := filepath.Join(root, Dir, n)
+		data, err := os.ReadFile(old)
+		if err != nil {
+			return err
+		}
+		var id Identity
+		if json.Unmarshal(data, &id) != nil || id.Slug == "" || id.Side == "" {
+			continue
+		}
+		if err := id.Save(root); err != nil {
+			return err
+		}
+		if err := os.Remove(old); err != nil {
+			return err
+		}
+		if _, err := os.Stat(activePath(root)); errors.Is(err, os.ErrNotExist) {
+			os.WriteFile(activePath(root), []byte(id.Slug+"\n"), 0o600)
+		}
+	}
+	return nil
 }
 
 // EnsureIgnored adds .coop/ to the project's .gitignore if it is missing.

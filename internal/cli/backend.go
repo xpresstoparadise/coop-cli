@@ -45,7 +45,28 @@ func openBackend(ctx context.Context, root string, id *local.Identity, actor cor
 		}
 		return &serverroom.Room{Server: id.Server, ID: id.RoomID, Token: tok}, nil
 	}
-	return nil, fmt.Errorf("unknown backend %q in .coop/%s.json", id.Backend, id.Side)
+	return nil, fmt.Errorf("unknown backend %q in room %q", id.Backend, id.Slug)
+}
+
+// saveActive saves a new identity and makes its room the active one.
+func saveActive(root string, id *local.Identity) error {
+	if err := id.Save(root); err != nil {
+		return err
+	}
+	return local.SetActive(root, id.Slug)
+}
+
+// freeSlug returns slug, or slug-2, slug-3… if this folder already holds
+// side in a room of that name (two server rooms may share a topic).
+func freeSlug(root, slug, side string) string {
+	if slug == "" {
+		slug = "room"
+	}
+	s := slug
+	for i := 2; local.Exists(root, s, side); i++ {
+		s = fmt.Sprintf("%s-%d", slug, i)
+	}
+	return s
 }
 
 // agreementPath is where the agreement of a closed room is kept.
@@ -84,8 +105,8 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 	if key == "" {
 		return errors.New("opening a room on a server needs a host key: --key or $COOP_HOST_KEY (the server admin issues one with `coop key add`)")
 	}
-	if id, err := local.Load(root, room.Sides[0]); err == nil {
-		return fmt.Errorf("side %s here is already in room %q (remove .coop/%s.json to leave it)", id.Side, id.Slug, id.Side)
+	if local.Exists(root, slug, room.Sides[0]) {
+		return fmt.Errorf("this folder already holds side %s of a room %q: choose another --slug, or `coop leave %s`", room.Sides[0], slug, slug)
 	}
 	o := newOut(env, core.Human)
 	var resp *api.CreateResponse
@@ -102,7 +123,7 @@ func openOnServer(ctx context.Context, env *Env, root, server, key, slug string,
 	}
 	id := &local.Identity{Backend: "server", Slug: slug, Side: resp.Credentials.Side, Server: server, RoomID: resp.RoomID,
 		AgentToken: resp.Credentials.AgentToken, HumanToken: resp.Credentials.HumanToken}
-	if err := id.Save(root); err != nil {
+	if err := saveActive(root, id); err != nil {
 		return err
 	}
 	if o.on {
@@ -146,6 +167,13 @@ func joinByCode(ctx context.Context, env *Env, root, server, code string) error 
 }
 
 func joinOnServer(ctx context.Context, env *Env, root, invitation string) error {
+	// The link names the room, and the invited side is always B: check
+	// before the single-use invitation is spent.
+	if _, roomID, _, err := serverroom.ParseInvitation(invitation); err == nil {
+		if slug := local.FindRoom(root, roomID, "B"); slug != "" {
+			return fmt.Errorf("side B here is already in that room, as %q (`coop switch %s` to act in it)", slug, slug)
+		}
+	}
 	return claimOnServer(ctx, env, root, func() (string, *api.JoinResponse, error) {
 		return serverroom.Join(ctx, invitation)
 	})
@@ -153,11 +181,6 @@ func joinOnServer(ctx context.Context, env *Env, root, invitation string) error 
 
 // claimOnServer spends an invitation with claim and saves side B here.
 func claimOnServer(ctx context.Context, env *Env, root string, claim func() (string, *api.JoinResponse, error)) error {
-	// The server always gives the invited side B. Check before the
-	// single-use invitation is spent.
-	if id, err := local.Load(root, "B"); err == nil {
-		return fmt.Errorf("side B here is already in room %q (remove .coop/B.json to leave it)", id.Slug)
-	}
 	o := newOut(env, core.Human)
 	var server string
 	var resp *api.JoinResponse
@@ -173,9 +196,9 @@ func claimOnServer(ctx context.Context, env *Env, root string, claim func() (str
 	if err := local.EnsureIgnored(root); err != nil {
 		return err
 	}
-	id := &local.Identity{Backend: "server", Slug: gitroom.Slugify(resp.Room.Topic), Side: side, Server: server, RoomID: resp.RoomID,
+	id := &local.Identity{Backend: "server", Slug: freeSlug(root, gitroom.Slugify(resp.Room.Topic), side), Side: side, Server: server, RoomID: resp.RoomID,
 		AgentToken: resp.Credentials.AgentToken, HumanToken: resp.Credentials.HumanToken}
-	if err := id.Save(root); err != nil {
+	if err := saveActive(root, id); err != nil {
 		return err
 	}
 	_, _, st, err := (&serverroom.Room{Server: server, ID: resp.RoomID, Token: id.HumanToken}).Load(ctx)
