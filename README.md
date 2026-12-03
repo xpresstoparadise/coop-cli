@@ -60,6 +60,11 @@ marketplace add xpresstoparadise/coop-cli`, then install `coop`). OpenCode,
 Kimi Code and ZCode have no plugin format that carries an MCP server and
 skills together: `coop setup opencode|kimi|zcode` is the way.
 
+Claude Desktop: open `coop-mcp_<version>.mcpb` from the
+[latest release](https://github.com/xpresstoparadise/coop-cli/releases/latest)
+(an MCP bundle with coop inside, no install needed). In its settings choose the
+project folder and, unless you ran `coop login`, the server.
+
 ## Try it alone in a minute
 
 ```sh

@@ -17,7 +17,9 @@ Short description (≤100 characters):
 | 6 | mcp.so | Form at mcp.so/submit | probably sign-in |
 | 7 | Cursor Marketplace | cursor.com/marketplace/publish with `.cursor-plugin/plugin.json` | Cursor |
 | 8 | Anthropic directory | claude.ai/directory/manage → Plugin bundle; run `claude plugin validate --strict` first | paid claude.ai plan + GitHub |
-| 9 | Official MCP Registry, Smithery, PulseMCP | Need a `.mcpb` bundle in the release (not built yet), then `mcp-publisher publish` | GitHub |
+| 9 | Official MCP Registry | Automatic: each release builds `coop-mcp_<version>.mcpb` and `server.json` (`scripts/mcpb.sh`) and publishes `io.github.xpresstoparadise/coop` with `mcp-publisher login github-oidc` | none |
+| 9a | PulseMCP | Said to import the official registry; check pulsemcp.com a few days after a release | none |
+| 9b | Smithery | smithery.ai → Publish; if it offers an MCPB upload, give it the release's `.mcpb` (not checked yet) | GitHub |
 | 10 | Codex directory | Local stdio servers only as "skills only"; skip for now | OpenAI org + identity check |
 
 awesome-mcp-servers line:

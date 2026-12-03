@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # mcp-publisher login github-oidc
 
 jobs:
   release:
@@ -36,7 +37,8 @@ jobs:
               tar -C build -czf "dist/$name.tar.gz" "$name"
             fi
           done
-          (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
+          sh scripts/mcpb.sh "$VERSION" build dist
+          (cd dist && sha256sum *.tar.gz *.zip *.mcpb > checksums.txt)
       - name: Package manifests
         run: |
           set -euo pipefail
@@ -59,3 +61,16 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "Packages for $GITHUB_REF_NAME"
           git push --quiet origin main
+      - name: Publish to the MCP Registry
+        continue-on-error: true # a registry outage must not fail the release
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.21
+        run: |
+          set -euo pipefail
+          base=https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION
+          curl -fsSLO "$base/mcp-publisher_linux_amd64.tar.gz"
+          curl -fsSLO "$base/registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
+          grep ' mcp-publisher_linux_amd64.tar.gz$' "registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt" | sha256sum -c -
+          tar xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          cd dist && ../mcp-publisher publish

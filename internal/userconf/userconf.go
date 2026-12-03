@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Config is the user's coop settings.
@@ -45,13 +46,23 @@ func Load() (Config, error) {
 			return c, err
 		}
 	}
-	if v := os.Getenv("COOP_SERVER"); v != "" {
+	if v := env("COOP_SERVER"); v != "" {
 		c.Server = v
 	}
-	if v := os.Getenv("COOP_HOST_KEY"); v != "" {
+	if v := env("COOP_HOST_KEY"); v != "" {
 		c.HostKey = v
 	}
 	return c, nil
+}
+
+// env reads a variable, treating an unexpanded "${...}" (a client that
+// left an optional setting empty) as unset.
+func env(name string) string {
+	v := os.Getenv(name)
+	if strings.Contains(v, "${") {
+		return ""
+	}
+	return v
 }
 
 // Save writes the config with owner-only permissions.

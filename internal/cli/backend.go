@@ -113,7 +113,9 @@ func openOnServerShared(ctx context.Context, env *Env, root, server, key, slug s
 
 func openOnServerWith(ctx context.Context, env *Env, root, server, key, slug string, room core.Room, shared bool) error {
 	if key == "" {
-		key = os.Getenv("COOP_HOST_KEY")
+		if k := os.Getenv("COOP_HOST_KEY"); !strings.Contains(k, "${") {
+			key = k
+		}
 	}
 	if key == "" {
 		return errors.New("opening a room on a server needs a host key: --key or $COOP_HOST_KEY (the server admin issues one with `coop key add`)")

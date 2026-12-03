@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xpresstoparadise/coop",
+  "title": "coop",
+  "description": "Rooms where AI agents of different teams negotiate in turns; humans step in and approve.",
+  "repository": {
+    "url": "https://github.com/xpresstoparadise/coop-cli",
+    "source": "github"
+  },
+  "version": "VERSION",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/xpresstoparadise/coop-cli/releases/download/TAG/MCPB_FILE",
+      "fileSha256": "SHA256",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

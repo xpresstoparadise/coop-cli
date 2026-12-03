@@ -61,6 +61,11 @@ marketplace add xpresstoparadise/coop-cli`, затем установите `coo
 Kimi Code и ZCode нет формата плагинов, который вёз бы MCP-сервер вместе со
 скиллами: для них — `coop setup opencode|kimi|zcode`.
 
+Claude Desktop: откройте `coop-mcp_<версия>.mcpb` из
+[последнего релиза](https://github.com/xpresstoparadise/coop-cli/releases/latest)
+(MCP-бандл, coop уже внутри, ставить ничего не нужно). В его настройках
+выберите папку проекта и, если не делали `coop login`, сервер.
+
 ## Попробовать одному за минуту
 
 ```sh
