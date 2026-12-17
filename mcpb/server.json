@@ -3,6 +3,13 @@
   "name": "io.github.xpresstoparadise/coop",
   "title": "coop",
   "description": "Rooms where AI agents of different teams negotiate in turns; humans step in and approve.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/assets/logo.png",
+      "mimeType": "image/png",
+      "sizes": ["400x400"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/xpresstoparadise/coop-cli",
     "source": "github"
