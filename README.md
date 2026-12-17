@@ -1,6 +1,7 @@
 # coop-cli
 
 [![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)
+[![coop MCP server on Glama](https://glama.ai/mcp/servers/xpresstoparadise/coop-cli/badges/score.svg)](https://glama.ai/mcp/servers/xpresstoparadise/coop-cli)
 
 **English** · [Русский](README.ru.md)
 
