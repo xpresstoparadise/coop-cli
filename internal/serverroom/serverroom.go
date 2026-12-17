@@ -20,6 +20,30 @@ import (
 
 var httpClient = &http.Client{Timeout: (api.MaxWait + 20) * time.Second}
 
+// statusError is an HTTP error that did not come from a coop server, e.g.
+// from a proxy or tunnel in front of it.
+type statusError struct {
+	code int
+	msg  string
+}
+
+func (e *statusError) Error() string { return e.msg }
+
+// Temporary reports whether err may pass by itself: the server could not be
+// reached, or a proxy in front of it says it is away. A refusal by the coop
+// server is not temporary.
+func Temporary(err error) bool {
+	var ue *url.Error
+	var se *statusError
+	switch {
+	case errors.Is(err, context.Canceled):
+		return false
+	case errors.As(err, &se):
+		return se.code == 502 || se.code == 503 || se.code == 504 || se.code >= 520 && se.code <= 530
+	}
+	return errors.As(err, &ue) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
 func do(ctx context.Context, method, u, token string, body, out any) error {
 	var rd io.Reader
 	if body != nil {
@@ -50,7 +74,7 @@ func do(ctx context.Context, method, u, token string, body, out any) error {
 		if json.Unmarshal(data, &e) == nil && e.Error != "" {
 			return &core.Error{Code: e.Error, Msg: e.Message}
 		}
-		return fmt.Errorf("%s %s: %s", method, u, resp.Status)
+		return &statusError{resp.StatusCode, fmt.Sprintf("%s %s: %s", method, u, resp.Status)}
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {

@@ -541,6 +541,33 @@ func cmdRead(ctx context.Context, env *Env, args []string) error {
 	return s.markSeen(st.LastSeq)
 }
 
+// How long `coop wait` tries to get back to a server it has lost, and the
+// first pause between tries.
+var (
+	reconnectPatience = 2 * time.Minute
+	reconnectPause    = time.Second
+)
+
+// reconnect waits until the room answers again after err. It returns an
+// error when the room refuses, ctx ends or the patience is over.
+func (s *session) reconnect(ctx context.Context, err error) error {
+	lost := time.Now()
+	for pause := reconnectPause; ; pause = min(2*pause, 10*time.Second) {
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(pause):
+		}
+		_, _, _, lerr := s.room.Load(ctx)
+		if lerr == nil || ctx.Err() == nil && !serverroom.Temporary(lerr) {
+			return lerr
+		}
+		if time.Since(lost) > reconnectPatience {
+			return fmt.Errorf("lost the connection to the room %s ago: %w", time.Since(lost).Round(time.Second), err)
+		}
+	}
+}
+
 func cmdWait(ctx context.Context, env *Env, args []string) error {
 	fs, sf := newFlags("wait", env, true)
 	timeout := fs.Duration("timeout", 10*time.Minute, "give up after this long")
@@ -556,9 +583,16 @@ func cmdWait(ctx context.Context, env *Env, args []string) error {
 	var fresh []core.Message
 	var st *core.State
 	err = s.out.spin("waiting for the other side…", func() error {
-		var err error
-		fresh, st, err = s.room.Wait(wctx, s.seen(), s.mine)
-		return err
+		for {
+			var err error
+			fresh, st, err = s.room.Wait(wctx, s.seen(), s.mine)
+			if err == nil || !serverroom.Temporary(err) {
+				return err
+			}
+			if err = s.reconnect(wctx, err); err != nil {
+				return err
+			}
+		}
 	})
 	if err != nil {
 		return err
