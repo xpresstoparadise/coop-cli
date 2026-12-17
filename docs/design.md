@@ -183,7 +183,8 @@ coop/
 **Shared rooms (`coop open --share`).** For a room without hosting, the
 opener's coop runs the server in its own process (database in a temporary
 folder) on a local port, exposes it through a tunnel (a Cloudflare quick
-tunnel when `cloudflared` is installed, else `ssh -R` to localhost.run;
+tunnel when `cloudflared` is installed; without it, or when its address is not
+reachable in 30 s, `ssh -R` to localhost.run;
 `--public-url` for one of your own, with `COOP_SHARE_ADDR` fixing the
 port), waits until the public URL answers `/healthz`, issues itself a host
 key and opens the room. The opener talks to the server on the loopback

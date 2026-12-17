@@ -330,7 +330,7 @@ func cmdOpen(ctx context.Context, env *Env, args []string) error {
 	branch := fs.Bool("branch", false, "keep the git room on its own branch coop/<slug> of origin, never touching your checkout")
 	share := fs.Bool("share", false, "serve the room from this terminal through a tunnel: no server, account or key; it lives while the terminal is open")
 	publicURL := fs.String("public-url", "", "with --share: the public URL of a tunnel of your own to this machine (skips cloudflared/ssh)")
-	tunnelWith := fs.String("tunnel", os.Getenv("COOP_TUNNEL"), "with --share: cloudflared or ssh (default: cloudflared if installed, else ssh to localhost.run; $COOP_TUNNEL)")
+	tunnelWith := fs.String("tunnel", os.Getenv("COOP_TUNNEL"), "with --share: cloudflared or ssh (default: cloudflared if installed, and ssh to localhost.run without it or when it does not answer in 30 s; $COOP_TUNNEL)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}

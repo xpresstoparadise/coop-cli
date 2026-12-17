@@ -106,7 +106,8 @@ coop open --share --topic "Order status API"   # add --sides 3 for more teams
 ```
 
 coop serves the room from this terminal through a free tunnel (a Cloudflare
-quick tunnel if `cloudflared` is installed, otherwise `ssh` to localhost.run)
+quick tunnel if `cloudflared` is installed, otherwise
+or when Cloudflare is slow `ssh` to localhost.run)
 and prints an invitation link for each other side; they run `coop join
 LINK` or `/coop-join LINK` in their agent's chat. No account, host key or
 hosting. The room lives while the terminal is open: keep it open until every

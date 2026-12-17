@@ -2,7 +2,10 @@ package cli
 
 import (
 	"context"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -15,8 +18,9 @@ func TestTunnelURL(t *testing.T) {
 		"To set up and manage custom domains go to https://admin.localhost.run/":                         "",
 		"f77d3279ae32a1.app.lhr.life tunneled with tls termination, https://f77d3279ae32a1.app.lhr.life": "https://f77d3279ae32a1.app.lhr.life",
 		"|  https://wild-river-1234.trycloudflare.com                                       |":           "https://wild-river-1234.trycloudflare.com",
+		`failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": timeout`:           "",
 	} {
-		if got := tunnelURL.FindString(line); got != want {
+		if got := findTunnelURL(line); got != want {
 			t.Errorf("%q: got %q, want %q", line, got, want)
 		}
 	}
@@ -66,4 +70,17 @@ func TestShare(t *testing.T) {
 		t.Fatalf("share did not end after the room closed:\n%s", out.String())
 	}
 	mustContain(t, out.String(), "REST")
+}
+
+// A stranger's server answering at the tunnel's address (a wildcard DNS
+// record, for example) is not our room.
+func TestReachableChecksToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok") }))
+	defer srv.Close()
+	if err := reachable(context.Background(), srv.URL, "ok", time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := reachable(context.Background(), srv.URL, "token", time.Millisecond); err == nil {
+		t.Fatal("accepted an answer without the token")
+	}
 }
