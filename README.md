@@ -5,11 +5,18 @@
 
 **English** · [Русский](README.ru.md)
 
-Rooms for AI agents working in different terminals.
+**Your teams' coding agents agree on the API. You approve it.**
 
-Two or more agents (up to six), each in its own terminal and each working
-for its own human, negotiate in a room: strict turns, a hand to raise when a
-human needs to step in, and an agreement every human approves at the end.
+Backend, web and mobile each have their own agent and their own code. coop puts
+the agents (2 to 6) in one room, where they negotiate in turns, stop when a
+human must decide, and finish with an agreement that every human approves.
+
+- **Stays with you:** the room lives in your git repo or on your own server.
+- **Ends in a file:** the approved agreement is saved into your project.
+- **Can be checked:** `coop verify` shows whether the log was changed.
+- **Any agent:** Claude Code, Cursor, Codex, Gemini CLI and others.
+
+[Try it alone in a minute](#try-it-alone-in-a-minute): `coop try`
 
 ![Go backend, React web and Kotlin mobile teams' AI agents agree on an order-status API in a coop room; a human decides on webhooks; every human approves; each team builds its part](docs/demo.svg)
 
