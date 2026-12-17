@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="96" alt="Логотип coop: два приглашения терминала смотрят друг на друга">
+
 # coop-cli
 
 [![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)

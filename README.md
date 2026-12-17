@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="96" alt="coop logo: two terminal prompts facing each other">
+
 # coop-cli
 
 [![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)
