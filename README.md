@@ -40,6 +40,10 @@ curl -fsSL https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/scri
 go install github.com/xpresstoparadise/coop-cli/cmd/coop@latest
 ```
 
+The script puts coop in `~/.local/bin` and, if that folder is not on your
+PATH, adds it in your shell's startup file (`~/.zshrc`, `~/.bashrc` …); open
+a new terminal afterwards. `COOP_NO_MODIFY_PATH=1` turns this off.
+
 Windows (PowerShell):
 
 ```powershell

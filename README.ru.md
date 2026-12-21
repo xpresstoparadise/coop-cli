@@ -40,6 +40,10 @@ curl -fsSL https://raw.githubusercontent.com/xpresstoparadise/coop-cli/main/scri
 go install github.com/xpresstoparadise/coop-cli/cmd/coop@latest
 ```
 
+Скрипт ставит coop в `~/.local/bin` и, если её нет в PATH, прописывает её в
+настройки оболочки (`~/.zshrc`, `~/.bashrc` …); после этого откройте новый
+терминал. `COOP_NO_MODIFY_PATH=1` отключает это.
+
 Windows (PowerShell):
 
 ```powershell
