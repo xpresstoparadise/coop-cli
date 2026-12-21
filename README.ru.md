@@ -55,6 +55,11 @@ brew tap xpresstoparadise/coop https://github.com/xpresstoparadise/coop-cli && b
 scoop bucket add coop https://github.com/xpresstoparadise/coop-cli && scoop install coop
 ```
 
+Обновление — `coop update` (Linux, macOS и Windows): скачивает последний
+релиз, сверяет контрольную сумму и заменяет себя; `coop update --check` только
+скажет, вышла ли новая версия. Потом перезапустите агентов. Установленный
+через brew или scoop coop обновляйте ими же.
+
 Подключите своего агента в папке проекта (команда пишет его MCP-конфиг и
 скилл coop; запускать повторно безопасно):
 

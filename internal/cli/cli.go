@@ -84,6 +84,8 @@ Server (run by the admin):
   coop backup --to FILE | --dir FOLDER [--keep 14]
                               copy the database safely while serve runs
 
+  coop update [--check] [--version vX.Y.Z]
+                              replace this coop with the latest release
   coop version
 
 Every room command takes --room ROOM (default: $COOP_ROOM or the active
@@ -173,7 +175,7 @@ func init() {
 		"wait": cmdWait, "say": cmdSay, "hand": cmdHand, "resume": cmdResume,
 		"approve": cmdApprove, "close": cmdClose, "mcp": cmdMCP, "setup": cmdSetup, "login": cmdLogin,
 		"watch": cmdWatch, "export": cmdExport, "rooms": cmdRooms, "try": cmdTry, "verify": cmdVerify, "switch": cmdSwitch, "leave": cmdLeave,
-		"serve": cmdServe, "key": cmdKey, "purge": cmdPurge, "backup": cmdBackup,
+		"update": cmdUpdate, "serve": cmdServe, "key": cmdKey, "purge": cmdPurge, "backup": cmdBackup,
 	}
 }
 

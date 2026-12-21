@@ -41,7 +41,7 @@ grep -q 'Orders via GET /orders' "$WORK/bob-wait.jsonl" || { echo "MCP wait did 
 echo "MCP wait delivered the proposal"
 
 (cd "$WORK/bob" && mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"coop_say","arguments":{"kind":"accept","re":1,"body":"agreed"}}}' \
-  | "$BIN" mcp | grep -q 'posted #2 accept') || { echo "MCP accept failed"; exit 1; }
+  | "$BIN" mcp | grep 'posted #2 accept' >/dev/null) || { echo "MCP accept failed"; exit 1; }
 
 # Approval needs a terminal: script(1) provides one.
 for who in alice bob; do
@@ -49,7 +49,7 @@ for who in alice bob; do
 done
 # Each side saves the agreement the next time it looks at the closed room.
 for who in alice bob; do
-  (cd "$WORK/$who" && "$BIN" status | grep -q "closed: approved")
+  (cd "$WORK/$who" && "$BIN" status | grep "closed: approved" >/dev/null)
   grep -q "100 per page" "$WORK/$who/.coop/agreement-orders-export.md"
 done
 echo "e2e: ok"

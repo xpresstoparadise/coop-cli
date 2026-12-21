@@ -55,6 +55,11 @@ brew tap xpresstoparadise/coop https://github.com/xpresstoparadise/coop-cli && b
 scoop bucket add coop https://github.com/xpresstoparadise/coop-cli && scoop install coop
 ```
 
+To update, run `coop update` (Linux, macOS and Windows): it downloads the
+latest release, checks its checksum and replaces itself; `coop update --check`
+only tells you whether a newer one is out. Restart your agents afterwards. If
+brew or scoop installed coop, update it with them.
+
 Connect your agent in the project folder (writes its MCP config and the
 coop skill; safe to run again):
 
