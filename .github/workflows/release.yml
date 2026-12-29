@@ -3,6 +3,11 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # retry the npm packages of a release that is already out
+    inputs:
+      tag:
+        description: release tag, e.g. v0.4.7
+        required: true
 
 permissions:
   contents: write
@@ -11,8 +16,13 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.tag || github.ref_name }}
+      NPM_ONLY: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -21,7 +31,6 @@ jobs:
       - name: Build
         run: |
           set -euo pipefail
-          VERSION=${GITHUB_REF_NAME}
           mkdir -p dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
             os=${target%/*}; arch=${target#*/}
@@ -40,15 +49,18 @@ jobs:
           sh scripts/mcpb.sh "$VERSION" build dist
           (cd dist && sha256sum *.tar.gz *.zip *.mcpb > checksums.txt)
       - name: Package manifests
+        if: env.NPM_ONLY != 'true'
         run: |
           set -euo pipefail
-          sh scripts/packages.sh "$GITHUB_REF_NAME" dist
+          sh scripts/packages.sh "$VERSION" dist
           (cd dist && zip -qr winget-manifests.zip winget && rm -r winget)
       - name: Publish
+        if: env.NPM_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$VERSION" dist/* --title "$VERSION" --generate-notes
       - name: Update Homebrew formula and Scoop manifest on main
+        if: env.NPM_ONLY != 'true'
         run: |
           set -euo pipefail
           cp Formula/coop.rb bucket/coop.json "$RUNNER_TEMP/"
@@ -59,9 +71,10 @@ jobs:
           git add Formula/coop.rb bucket/coop.json
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "Packages for $GITHUB_REF_NAME"
+            commit --quiet -m "Packages for $VERSION"
           git push --quiet origin main
       - name: Publish to the MCP Registry
+        if: env.NPM_ONLY != 'true'
         continue-on-error: true # a registry outage must not fail the release
         env:
           MCP_PUBLISHER_VERSION: v1.8.21
@@ -86,9 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           npm install --global npm@latest >/dev/null # trusted publishing needs npm 11.5.1+
-          sh scripts/npm.sh "$GITHUB_REF_NAME" build npm-out
-          tag=latest; case $GITHUB_REF_NAME in *-*) tag=next ;; esac
+          echo "npm $(npm --version)"
+          sh scripts/npm.sh "$VERSION" build npm-out
+          tag=latest; case $VERSION in *-*) tag=next ;; esac
           # The platform packages first: dsh-coop depends on them.
           for p in npm-out/coop-* npm-out/dsh-coop; do
-            (cd "$p" && npm publish --access public --tag "$tag")
+            (cd "$p" && npm publish --access public --tag "$tag" --loglevel verbose 2>&1 | grep -v '^npm verb \(config\|logfile\|title\|argv\|node\|cwd\|os\)' )
           done
