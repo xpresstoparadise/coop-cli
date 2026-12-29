@@ -213,7 +213,8 @@ var agentTargets = []agentTarget{
 		},
 		notes: []string{"MCP servers live in its profile, not in the project: " +
 			"install the folder " + dshPluginDir + " once through Plugins > Add plugin, then start a new session. " +
-			"Each project gets its own plugin and server (coop-<project>), seen in every DSH session: use it in its own project."},
+			"Each project gets its own plugin and server (coop-<project>), seen in every DSH session: use it in its own project. " +
+			"Simpler: the npm plugin dsh-coop (Add plugin > dsh-coop) serves every project at once."},
 	},
 	{
 		name: "zcode", about: "ZCode (Z.ai, GLM)",

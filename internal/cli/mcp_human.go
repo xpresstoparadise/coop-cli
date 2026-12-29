@@ -63,7 +63,7 @@ func humanTools() []tool {
 // humanSession opens the room as this side's human, with captured output.
 func (s *mcpServer) humanSession(ctx context.Context) (*session, *bytes.Buffer, error) {
 	var out bytes.Buffer
-	env := &Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: s.env.Dir, IsTTY: func() bool { return false }}
+	env := &Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: s.dir(ctx), IsTTY: func() bool { return false }}
 	side, agent := s.side, false
 	sess, err := openSession(ctx, env, sessionFlags{side: &side, agent: &agent})
 	return sess, &out, err

@@ -20,14 +20,19 @@ type mcpClient struct {
 
 func startMCP(t *testing.T, dir, side string) *mcpClient {
 	t.Helper()
-	inR, inW := io.Pipe()
-	outR, outW := io.Pipe()
-	ctx, cancel := context.WithCancel(context.Background())
-	env := Env{Stdin: inR, Stdout: outW, Stderr: io.Discard, Dir: dir, IsTTY: func() bool { return false }}
 	args := []string{"mcp"}
 	if side != "" {
 		args = append(args, "--side", side)
 	}
+	return startMCPArgs(t, dir, args...)
+}
+
+func startMCPArgs(t *testing.T, dir string, args ...string) *mcpClient {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	env := Env{Stdin: inR, Stdout: outW, Stderr: io.Discard, Dir: dir, IsTTY: func() bool { return false }}
 	go func() {
 		Run(ctx, env, args)
 		outW.Close()
@@ -234,4 +239,46 @@ func TestMCPHumanTools(t *testing.T) {
 		t.Fatalf("want one cue, got %d:\n%s", n, log)
 	}
 	mustContain(t, log, `side="B" actor="human" seq="4" kind="note"`)
+}
+
+// One server for every project: each call names its folder.
+func TestMCPAnyDir(t *testing.T) {
+	orders, billing := t.TempDir(), t.TempDir()
+	(&term{t: t, dir: orders}).run(0, "open", "--topic", "Orders")
+	(&term{t: t, dir: billing}).run(0, "open", "--topic", "Billing")
+
+	c := startMCPArgs(t, t.TempDir(), "mcp", "--any-dir")
+	c.send("initialize", map[string]any{"protocolVersion": "2025-06-18"})
+	if init := string(c.recv().Result); !strings.Contains(init, "every project folder") {
+		t.Fatalf("instructions: %s", init)
+	}
+	c.send("tools/list", nil)
+	var list struct {
+		Tools []struct {
+			Name        string
+			InputSchema struct{ Required []string }
+		}
+	}
+	json.Unmarshal(c.recv().Result, &list)
+	for _, tl := range list.Tools {
+		if len(tl.InputSchema.Required) == 0 || tl.InputSchema.Required[0] != "dir" {
+			t.Fatalf("%s does not require dir: %+v", tl.Name, tl.InputSchema)
+		}
+	}
+
+	for dir, topic := range map[string]string{orders: "Orders", billing: "Billing"} {
+		r := c.call("coop_status", map[string]any{"dir": dir})
+		if r.IsError || !strings.Contains(r.Content[0].Text, topic) {
+			t.Fatalf("status in %s: %+v", dir, r)
+		}
+	}
+	r := c.call("coop_say", map[string]any{"dir": orders, "kind": "propose", "body": "cursor pages"})
+	if r.IsError || !strings.Contains(r.Content[0].Text, "posted #1 propose") {
+		t.Fatalf("say: %+v", r)
+	}
+	for _, args := range []map[string]any{{}, {"dir": "relative/path"}, {"dir": orders + "/missing"}} {
+		if r := c.call("coop_status", args); !r.IsError {
+			t.Fatalf("status %v must fail: %+v", args, r)
+		}
+	}
 }

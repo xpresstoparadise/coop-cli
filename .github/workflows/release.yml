@@ -74,3 +74,17 @@ jobs:
           tar xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
           ./mcp-publisher login github-oidc
           cd dist && ../mcp-publisher publish
+      - name: Publish the DeepSeek Harness plugin to npm
+        continue-on-error: true # an npm outage must not fail the release
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NPM_TOKEN" ]; then echo "no NPM_TOKEN secret: skipped"; exit 0; fi
+          sh scripts/npm.sh "$GITHUB_REF_NAME" build npm-out
+          printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$RUNNER_TEMP/.npmrc"
+          tag=latest; case $GITHUB_REF_NAME in *-*) tag=next ;; esac
+          # The platform packages first: dsh-coop depends on them.
+          for p in npm-out/coop-* npm-out/dsh-coop; do
+            (cd "$p" && npm publish --userconfig "$RUNNER_TEMP/.npmrc" --access public --tag "$tag")
+          done

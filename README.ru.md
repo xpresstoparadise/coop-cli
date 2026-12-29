@@ -84,6 +84,11 @@ Claude Desktop: откройте `coop-mcp_<версия>.mcpb` из
 (MCP-бандл, coop уже внутри, ставить ничего не нужно). В его настройках
 выберите папку проекта и, если не делали `coop login`, сервер.
 
+DeepSeek Harness (и Desktop): **Plugins → Add plugin → `dsh-coop`** или
+`dsh plugin add dsh-coop`. npm-пакет приносит coop для вашей платформы и
+скиллы; один плагин обслуживает все ваши проекты
+([npm/dsh-coop](npm/dsh-coop/README.md), [中文](npm/dsh-coop/README.zh.md)).
+
 ## Попробовать одному за минуту
 
 ```sh

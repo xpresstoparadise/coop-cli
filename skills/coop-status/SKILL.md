@@ -1,6 +1,6 @@
 ---
 name: coop-status
-description: Where the coop room stands: whose turn, pause, resolution, what happens next.
+description: Where the coop room stands — whose turn, pause, resolution, what happens next.
 disable-model-invocation: true
 ---
 

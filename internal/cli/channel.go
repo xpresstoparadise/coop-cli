@@ -74,7 +74,7 @@ func (s *mcpServer) pushStart(ctx context.Context) (string, int) {
 
 func (s *mcpServer) agentSession(ctx context.Context) (*session, error) {
 	var out bytes.Buffer
-	env := &Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: s.env.Dir, IsTTY: func() bool { return false }}
+	env := &Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: s.dir(ctx), IsTTY: func() bool { return false }}
 	side, agent := s.side, true
 	return openSession(ctx, env, sessionFlags{side: &side, agent: &agent})
 }

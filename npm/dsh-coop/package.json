@@ -1,0 +1,25 @@
+{
+  "name": "dsh-coop",
+  "version": "VERSION",
+  "description": "coop for DeepSeek Harness: your agent negotiates with another team's agent in a shared room; you approve the result",
+  "keywords": ["dsh", "deepseek-harness", "mcp", "agents", "coop"],
+  "homepage": "https://github.com/xpresstoparadise/coop-cli",
+  "repository": { "type": "git", "url": "git+https://github.com/xpresstoparadise/coop-cli.git", "directory": "npm/dsh-coop" },
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "files": ["index.js", "cordis.patch.yml", "skills", "README.md", "README.zh.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": ">=0.4.0-0",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.4.0-0"
+  },
+  "optionalDependencies": {
+    "@x2paradise/coop-darwin-arm64": "VERSION",
+    "@x2paradise/coop-darwin-x64": "VERSION",
+    "@x2paradise/coop-linux-arm64": "VERSION",
+    "@x2paradise/coop-linux-x64": "VERSION",
+    "@x2paradise/coop-win32-arm64": "VERSION",
+    "@x2paradise/coop-win32-x64": "VERSION"
+  }
+}

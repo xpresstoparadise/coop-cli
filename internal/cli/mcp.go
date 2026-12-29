@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -248,6 +249,7 @@ type mcpServer struct {
 	running sync.WaitGroup
 
 	channel bool // push room events (channel.go)
+	anyDir  bool // every call names its project folder (dir argument)
 	pushing bool // guarded by mu
 
 	approveToken string // guarded by mu; see humanApprove
@@ -261,11 +263,15 @@ func cmdMCP(ctx context.Context, env *Env, args []string) error {
 	dir := fs.String("dir", "", "project folder (default: $COOP_DIR, $CLAUDE_PROJECT_DIR, or the working folder)")
 	maxWait := fs.Duration("max-wait", 300*time.Second, "longest coop_wait; keep it under the agent's tool timeout")
 	channel := fs.Bool("channel", os.Getenv("COOP_CHANNEL") != "", "push room events to Claude Code as a channel (research preview; $COOP_CHANNEL)")
+	anyDir := fs.Bool("any-dir", false, "serve every project folder: each tool takes the folder as its dir argument (for agents that run one server for all projects, such as DeepSeek Harness)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
 	if *maxWait < time.Second || *maxWait > 600*time.Second {
 		return errors.New("--max-wait must be between 1s and 10m")
+	}
+	if *anyDir && (*channel || *dir != "") {
+		return errors.New("--any-dir goes without --channel and --dir")
 	}
 	for _, d := range []string{*dir, os.Getenv("COOP_DIR"), os.Getenv("CLAUDE_PROJECT_DIR")} {
 		// A client that does not expand its variables passes "${...}" as is.
@@ -275,8 +281,11 @@ func cmdMCP(ctx context.Context, env *Env, args []string) error {
 		}
 	}
 	s := &mcpServer{env: env, side: *side, tools: map[string]tool{}, out: env.Stdout,
-		calls: map[string]context.CancelFunc{}, pending: map[string]chan rpcMsg{}, channel: *channel}
+		calls: map[string]context.CancelFunc{}, pending: map[string]chan rpcMsg{}, channel: *channel, anyDir: *anyDir}
 	for _, t := range append(mcpTools(int(maxWait.Seconds())), humanTools()...) {
+		if s.anyDir {
+			t.InputSchema = withDir(t.InputSchema)
+		}
 		s.tools[t.Name] = t
 		s.list = append(s.list, t)
 	}
@@ -372,7 +381,7 @@ func (s *mcpServer) handle(ctx context.Context, m rpcMsg) {
 			"protocolVersion": version,
 			"capabilities":    caps,
 			"serverInfo":      map[string]any{"name": "coop", "version": Version},
-			"instructions":    instructions + "\n\nThis coop server works in the project folder " + s.env.Dir + "; use its tools only for work in that folder.",
+			"instructions":    instructions + "\n\n" + s.folderNote(),
 		})
 	case "notifications/initialized":
 		s.mu.Lock()
@@ -423,6 +432,16 @@ func (s *mcpServer) call(ctx context.Context, m rpcMsg) {
 		return
 	}
 	cctx, cancel := context.WithCancel(ctx)
+	if s.anyDir {
+		d, err := callDir(p.Arguments)
+		if err != nil {
+			cancel()
+			s.reply(m.ID, map[string]any{"content": []map[string]any{{"type": "text", "text": err.Error()}}, "isError": true})
+			return
+		}
+		delete(p.Arguments, "dir")
+		cctx = context.WithValue(cctx, dirKey{}, d)
+	}
 	key := string(m.ID)
 	s.mu.Lock()
 	s.calls[key] = cancel
@@ -480,7 +499,7 @@ func (s *mcpServer) runTool(ctx context.Context, t tool, a map[string]any) (stri
 // exec runs a coop command with captured, plain output.
 func (s *mcpServer) exec(ctx context.Context, args []string) (string, bool) {
 	var out, errb bytes.Buffer
-	env := Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb, Dir: s.env.Dir, IsTTY: func() bool { return false }}
+	env := Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb, Dir: s.dir(ctx), IsTTY: func() bool { return false }}
 	start := time.Now()
 	err := runCmd(ctx, &env, args)
 	text := strings.TrimRight(out.String(), "\n")
@@ -508,4 +527,56 @@ func indexOf(xs []string, x string) int {
 		}
 	}
 	return -1
+}
+
+type dirKey struct{}
+
+// dir is the project folder a call works in.
+func (s *mcpServer) dir(ctx context.Context) string {
+	if d, ok := ctx.Value(dirKey{}).(string); ok {
+		return d
+	}
+	return s.env.Dir
+}
+
+func (s *mcpServer) folderNote() string {
+	if s.anyDir {
+		return "This coop server serves every project folder. Pass dir, the absolute path of the project folder " +
+			"you are working in (your working directory), with every call, and always the same one in one chat."
+	}
+	return "This coop server works in the project folder " + s.env.Dir + "; use its tools only for work in that folder."
+}
+
+// withDir adds the required dir argument to a tool's input schema.
+func withDir(schema map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range schema {
+		out[k] = v
+	}
+	props := map[string]any{"dir": map[string]any{"type": "string",
+		"description": "absolute path of the project folder you are working in (your working directory)"}}
+	if p, ok := schema["properties"].(map[string]any); ok {
+		for k, v := range p {
+			props[k] = v
+		}
+	}
+	out["properties"] = props
+	req := []string{"dir"}
+	if r, ok := schema["required"].([]string); ok {
+		req = append(req, r...)
+	}
+	out["required"] = req
+	return out
+}
+
+// callDir is the dir argument of a call: an existing folder, by absolute path.
+func callDir(args map[string]any) (string, error) {
+	d := str(args["dir"])
+	if d == "" || !filepath.IsAbs(d) {
+		return "", errors.New("pass dir: the absolute path of the project folder you are working in")
+	}
+	if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("dir %s is not a folder on this machine", d)
+	}
+	return filepath.Clean(d), nil
 }

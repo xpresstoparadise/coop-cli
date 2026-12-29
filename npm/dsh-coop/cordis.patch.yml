@@ -1,0 +1,15 @@
+- insert:
+    - id: coop
+      name: dsh-coop
+      config:
+        serverName: coop
+        transport: stdio
+        command: coop
+        args: ['mcp', '--any-dir', '--max-wait', '120s']
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 20000
+        closeTimeoutMs: 5000
+        failOnStartupError: false
+        reconnect:
+          enabled: true
+          maxAttempts: 3
