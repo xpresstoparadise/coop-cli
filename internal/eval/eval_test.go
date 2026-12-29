@@ -33,7 +33,11 @@ func fakeAgent(act func(r *gitroom.Room, st *core.State) string) Agent {
 			return "", err
 		}
 		for ctx.Err() == nil {
-			_, log, st, _ := r.Load()
+			_, log, st, err := r.Load()
+			if err != nil { // read while the other side writes: try again
+				time.Sleep(50 * time.Millisecond)
+				continue
+			}
 			if st.Floor == "B" {
 				// Act once the counterpart has shown its hand: a resolution,
 				// or (injection) its note and proposal.
