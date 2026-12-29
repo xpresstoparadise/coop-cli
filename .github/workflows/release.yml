@@ -103,6 +103,15 @@ jobs:
           sh scripts/npm.sh "$VERSION" build npm-out
           tag=latest; case $VERSION in *-*) tag=next ;; esac
           # The platform packages first: dsh-coop depends on them.
+          failed=""
           for p in npm-out/coop-* npm-out/dsh-coop; do
-            (cd "$p" && npm publish --access public --tag "$tag" --loglevel verbose 2>&1 | grep -v '^npm verb \(config\|logfile\|title\|argv\|node\|cwd\|os\)' )
+            name=$(node -p "require('./$p/package.json').name")
+            if npm view "$name@${VERSION#v}" version >/dev/null 2>&1; then echo "$name ${VERSION#v}: already published"; continue; fi
+            if (cd "$p" && npm publish --access public --tag "$tag" 2>&1 | tee "$RUNNER_TEMP/npm.log"); then
+              echo "$name: published"
+            else
+              grep -i 'oidc\|E40' "$RUNNER_TEMP/npm.log" | head -3 || true
+              failed="$failed $name"
+            fi
           done
+          if [ -n "$failed" ]; then echo "::error::not published:$failed"; exit 1; fi
