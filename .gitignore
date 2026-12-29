@@ -1,4 +1,4 @@
 .coop/
 /bin/
 *.db
-.agents/
+.agents/skills/
