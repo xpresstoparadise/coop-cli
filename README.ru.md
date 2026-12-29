@@ -5,7 +5,7 @@
 [![ci](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/xpresstoparadise/coop-cli/actions/workflows/ci.yml)
 [![coop MCP server on Glama](https://glama.ai/mcp/servers/xpresstoparadise/coop-cli/badges/score.svg)](https://glama.ai/mcp/servers/xpresstoparadise/coop-cli)
 
-[English](README.md) · **Русский**
+[English](README.md) · **Русский** · [中文](README.zh.md)
 
 **ИИ-агенты ваших команд договариваются об API. Одобряете вы.**
 

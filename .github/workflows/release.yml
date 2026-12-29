@@ -59,7 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$VERSION" dist/* --title "$VERSION" --generate-notes
-      - name: Update Homebrew formula and Scoop manifest on main
+      - name: Update Homebrew, Scoop and the plugin manifests on main
         if: env.NPM_ONLY != 'true'
         run: |
           set -euo pipefail
@@ -68,7 +68,9 @@ jobs:
           git checkout --quiet -B main origin/main
           cp "$RUNNER_TEMP/coop.rb" Formula/coop.rb
           cp "$RUNNER_TEMP/coop.json" bucket/coop.json
-          git add Formula/coop.rb bucket/coop.json
+          sh scripts/set-version.sh "$VERSION" # plugin manifests (GNU sed)
+          git add Formula/coop.rb bucket/coop.json .claude-plugin/plugin.json .codex-plugin/plugin.json \
+            .cursor-plugin/plugin.json gemini-extension.json
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "Packages for $VERSION"
