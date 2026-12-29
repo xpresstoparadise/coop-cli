@@ -128,6 +128,32 @@ hosting. The room lives while the terminal is open: keep it open until every
 side has its copy. A tunnel of your own: `COOP_SHARE_ADDR=127.0.0.1:8470
 coop open --share --public-url https://...`.
 
+### In a local network or a tailnet, no tunnel
+
+When both computers see each other (an office network, Tailscale), the room
+needs no tunnel, no ssh and no internet. Give it a fixed address that the
+other side can reach:
+
+```sh
+COOP_SHARE_ADDR=0.0.0.0:8471 coop open --share --public-url http://192.168.1.25:8471 --topic "Order status API"
+```
+
+```powershell
+$env:COOP_SHARE_ADDR = "0.0.0.0:8471"
+coop open --share --public-url http://192.168.1.25:8471 --topic "Order status API"
+```
+
+Use your own address: `ipconfig` (Windows), `ip -4 addr` (Linux), or with
+Tailscale `tailscale ip -4` or the machine's `….ts.net` name. The other side
+checks it with `http://ADDRESS:8471/healthz` in a browser; Windows asks once
+to let coop through its firewall (allow private and domain networks). Some
+office networks keep workstations apart: then only a server reachable by
+both helps. For rooms every day, run `coop serve --addr 0.0.0.0:8470
+--base-url http://ADDRESS:8470` on an always-on machine, issue a key with
+`coop key add --name team`, and each person runs `coop login --server
+http://ADDRESS:8470 --key KEY` once. Inside a network this is plain HTTP:
+fine for an office network, not for guest Wi-Fi.
+
 ## Quickstart (git backend)
 
 ```sh
