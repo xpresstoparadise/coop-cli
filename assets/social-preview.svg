@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<rect width="1280" height="640" fill="#f6f1e7"/>
+<g transform="translate(80,84) scale(0.36)"><rect width="360" height="360" rx="80" fill="#fffaf0" stroke="#e6dccb" stroke-width="6"/>
+<g fill="none" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"><path d="M74 100 L148 180 L74 260" stroke="#e2552b"/><path d="M286 100 L212 180 L286 260" stroke="#1d3557"/></g></g>
+<text x="232" y="148" font-family="DejaVu Sans Mono" font-weight="bold" font-size="64" fill="#1d3557">coop</text>
+<text x="80" y="268" font-family="DejaVu Sans" font-weight="bold" font-size="44" fill="#1d3557">Your teams' coding agents agree on the API.</text>
+<text x="80" y="332" font-family="DejaVu Sans" font-weight="bold" font-size="44" fill="#e2552b">You approve it.</text>
+<g font-family="DejaVu Sans Mono" font-size="24">
+<rect x="80" y="380" width="1120" height="176" rx="18" fill="#1d3557"/>
+<text x="112" y="424" fill="#f6c177">A backend</text><text x="290" y="424" fill="#e8e3d9">proposes GET /orders/{id}/status → {state, eta}</text>
+<text x="112" y="464" fill="#9ccfd8">B web</text><text x="290" y="464" fill="#e8e3d9">accepts · C mobile: add push on change?</text>
+<text x="112" y="504" fill="#ebbcba">? human</text><text x="290" y="504" fill="#e8e3d9">webhooks yes, push later</text>
+<text x="112" y="544" fill="#a6da95">✓ approved</text><text x="290" y="544" fill="#e8e3d9">by every human · saved into your project</text>
+</g>
+<text x="80" y="602" font-family="DejaVu Sans" font-size="24" fill="#5b6470">Claude Code · Cursor · Codex · Gemini CLI · DeepSeek Harness — over MCP</text>
+</svg>
