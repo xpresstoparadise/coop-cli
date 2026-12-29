@@ -276,6 +276,21 @@ func TestMCPAnyDir(t *testing.T) {
 	if r.IsError || !strings.Contains(r.Content[0].Text, "posted #1 propose") {
 		t.Fatalf("say: %+v", r)
 	}
+	// Both sides in one folder (a test against yourself): side picks one.
+	(&term{t: t, dir: orders}).run(0, "join")
+	if r := c.call("coop_status", map[string]any{"dir": orders}); !r.IsError || !strings.Contains(r.Content[0].Text, "pass side") {
+		t.Fatalf("two sides without side: %+v", r)
+	}
+	for _, side := range []string{"A", "b"} {
+		r := c.call("coop_status", map[string]any{"dir": orders, "side": side})
+		if r.IsError || !strings.Contains(r.Content[0].Text, "you: side "+strings.ToUpper(side)) {
+			t.Fatalf("status as %s: %+v", side, r)
+		}
+	}
+	if r := c.call("coop_resume", map[string]any{"dir": orders}); !r.IsError || !strings.Contains(r.Content[0].Text, "pass side") {
+		t.Fatalf("human tool with two sides: %+v", r)
+	}
+
 	for _, args := range []map[string]any{{}, {"dir": "relative/path"}, {"dir": orders + "/missing"}} {
 		if r := c.call("coop_status", args); !r.IsError {
 			t.Fatalf("status %v must fail: %+v", args, r)

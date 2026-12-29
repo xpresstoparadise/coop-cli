@@ -64,8 +64,11 @@ func humanTools() []tool {
 func (s *mcpServer) humanSession(ctx context.Context) (*session, *bytes.Buffer, error) {
 	var out bytes.Buffer
 	env := &Env{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &out, Dir: s.dir(ctx), IsTTY: func() bool { return false }}
-	side, agent := s.side, false
+	side, agent := s.sideOf(ctx), false
 	sess, err := openSession(ctx, env, sessionFlags{side: &side, agent: &agent})
+	if err != nil && s.anyDir && strings.Contains(err.Error(), "choose one with --side") {
+		err = fmt.Errorf("%w\n(pass side: the side you act as)", err)
+	}
 	return sess, &out, err
 }
 

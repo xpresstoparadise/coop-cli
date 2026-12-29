@@ -441,6 +441,10 @@ func (s *mcpServer) call(ctx context.Context, m rpcMsg) {
 		}
 		delete(p.Arguments, "dir")
 		cctx = context.WithValue(cctx, dirKey{}, d)
+		if side := strings.ToUpper(strings.TrimSpace(str(p.Arguments["side"]))); side != "" {
+			cctx = context.WithValue(cctx, sideKey{}, side)
+		}
+		delete(p.Arguments, "side")
 	}
 	key := string(m.ID)
 	s.mu.Lock()
@@ -485,8 +489,8 @@ func (s *mcpServer) runTool(ctx context.Context, t tool, a map[string]any) (stri
 	}
 	// Flags go before "--" so that a body starting with "-" stays a body.
 	flags := []string{"--agent"}
-	if s.side != "" {
-		flags = append(flags, "--side", s.side)
+	if side := s.sideOf(ctx); side != "" {
+		flags = append(flags, "--side", side)
 	}
 	if i := indexOf(args, "--"); i >= 0 {
 		args = append(append(append([]string{}, args[:i]...), flags...), args[i:]...)
@@ -512,6 +516,9 @@ func (s *mcpServer) exec(ctx context.Context, args []string) (string, bool) {
 		if errb.Len() > 0 {
 			msg += "\n" + strings.TrimSpace(errb.String())
 		}
+		if s.anyDir && strings.Contains(msg, "choose one with --side") {
+			msg += "\n(pass side: the side you act as)"
+		}
 		return strings.TrimSpace(text + "\n" + msg), true
 	}
 	if text == "" {
@@ -530,6 +537,16 @@ func indexOf(xs []string, x string) int {
 }
 
 type dirKey struct{}
+
+type sideKey struct{}
+
+// sideOf is the side a call acts as: its side argument, else --side.
+func (s *mcpServer) sideOf(ctx context.Context) string {
+	if side, ok := ctx.Value(sideKey{}).(string); ok {
+		return side
+	}
+	return s.side
+}
 
 // dir is the project folder a call works in.
 func (s *mcpServer) dir(ctx context.Context) string {
@@ -553,8 +570,12 @@ func withDir(schema map[string]any) map[string]any {
 	for k, v := range schema {
 		out[k] = v
 	}
-	props := map[string]any{"dir": map[string]any{"type": "string",
-		"description": "absolute path of the project folder you are working in (your working directory)"}}
+	props := map[string]any{
+		"dir": map[string]any{"type": "string",
+			"description": "absolute path of the project folder you are working in (your working directory)"},
+		"side": map[string]any{"type": "string",
+			"description": "only when this folder holds several sides of the room (a test against yourself): the side you act as, A, B, …"},
+	}
 	if p, ok := schema["properties"].(map[string]any); ok {
 		for k, v := range p {
 			props[k] = v
